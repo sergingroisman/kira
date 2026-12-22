@@ -429,6 +429,29 @@ enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Abre o WezTerm no contexto do projeto (ADR-0047: terminal host do
+    /// KIRA). Resolve o binário ANTES do spawn (KIRA_WEZTERM_BIN > PATH,
+    /// mesma régua do scan/rea) e spawna `wezterm start --cwd <raiz>` com a
+    /// config bundled do KIRA gravada em `.kira/wezterm.lua` — o
+    /// `~/.wezterm.lua` do usuário nunca é tocado. Read-only no mundo: sem
+    /// rede, sem LLM, sem board; grava a trilha.
+    #[command(
+        after_help = "Exemplos:\n  kira term                 # janela do WezTerm no projeto (shell default)\n  kira term --dashboard     # janela rodando `kira dashboard`\n  kira term --triage 4821   # janela rodando `kira triage 4821`\n  kira term --cwd ./repo    # diretório de trabalho explícito\n  kira term --config-file X # wezterm.lua alternativo\n\nSem o WezTerm instalado, o KIRA diz o que fazer (\"instale o WezTerm\") sem tentar executar."
+    )]
+    Term {
+        /// Abre o dashboard do KIRA dentro da janela
+        #[arg(long, conflicts_with = "triage")]
+        dashboard: bool,
+        /// Abre a triagem de um work item dentro da janela
+        #[arg(long)]
+        triage: Option<i32>,
+        /// Diretório de trabalho da janela (default: raiz detectada do projeto)
+        #[arg(long)]
+        cwd: Option<PathBuf>,
+        /// wezterm.lua alternativo (default: o bundled gravado em .kira/)
+        #[arg(long)]
+        config_file: Option<PathBuf>,
+    },
     /// Modo infinito do ciclo (DAEMON-01): fica vivo e roda os ticks
     /// AGENDADOS (`kira schedule`) até Ctrl+C — o "rodar enquanto eu durmo".
     /// Lock em `.kira/daemon.lock`: um daemon por projeto; `--force` quebra
@@ -873,6 +896,37 @@ async fn run(command: Command) -> Outcome {
         Command::Profile => store_command(profile_output()),
         Command::Scan { path } => scan_command(path.as_deref()),
         Command::Rea { args } => rea_command(&args),
+        Command::Term {
+            dashboard,
+            triage,
+            cwd,
+            config_file,
+        } => {
+            // A raiz é o cwd do spawn E o destino da config: sem raiz
+            // detectada não há projeto para abrir (erro acionável, como no
+            // forecast/dashboard).
+            let root = cwd
+                .clone()
+                .map_or_else(store::detect_project_root, Some)
+                .filter(|root| root.is_dir());
+            let Some(root) = root else {
+                let message = "não foi possível determinar o projeto atual — rode dentro da raiz do repositório";
+                eprintln!("erro: {message}");
+                return Outcome::failure(message.to_string());
+            };
+            let target = if dashboard {
+                kira::term::TermTarget::Dashboard
+            } else if let Some(id) = triage {
+                kira::term::TermTarget::Triage { id }
+            } else {
+                kira::term::TermTarget::Shell
+            };
+            term_command(kira::term::TermOptions {
+                root,
+                target,
+                config_file: config_file.clone(),
+            })
+        }
         Command::Schedule { action } => schedule_command(action),
         Command::Approve { id, reject, by } => approve_command(id, reject, by.as_deref()),
         Command::Approvals { all } => approvals_command(all),
@@ -1416,6 +1470,9 @@ fn command_item_id(command: &Command) -> Option<i32> {
                 (None, None) => None,
             }
         }
+        // ADR-0047: `kira term --triage <id>` abre a triagem — o item entra
+        // na trilha como nos outros comandos que o citam.
+        Command::Term { triage, .. } => *triage,
         _ => None,
     }
 }
@@ -1900,6 +1957,29 @@ fn session_context(command: &Command) -> (String, String, Option<String>) {
             }
             ("loop".to_string(), args.trim().to_string(), model.clone())
         }
+        Command::Term {
+            dashboard,
+            triage,
+            cwd,
+            config_file,
+        } => {
+            // A trilha registra exatamente como foi chamado (padrão do
+            // `triage`): flags na ordem do CLI, nada inventado.
+            let mut args = String::new();
+            if *dashboard {
+                args.push_str("--dashboard");
+            }
+            if let Some(id) = triage {
+                args.push_str(&format!("--triage {id}"));
+            }
+            if let Some(cwd) = cwd {
+                args.push_str(&format!(" --cwd {}", cwd.display()));
+            }
+            if let Some(config_file) = config_file {
+                args.push_str(&format!(" --config-file {}", config_file.display()));
+            }
+            ("term".to_string(), args, None)
+        }
     }
 }
 
@@ -2281,6 +2361,25 @@ fn rea_command(args: &[String]) -> Outcome {
         Ok(text) => {
             print!("{text}");
             Outcome::success(text)
+        }
+        Err(err) => {
+            print_error(&err);
+            Outcome::failure(err.to_string())
+        }
+    }
+}
+
+/// ADR-0047: `kira term` — terminal host do KIRA. O spawn devolve o controle
+/// imediatamente (a janela fica; o KIRA sai 0). A nota fail-open da config
+/// vai para o stderr, como o aviso da trilha — o sucesso segue no stdout.
+fn term_command(options: kira::term::TermOptions) -> Outcome {
+    match kira::term::run(&options) {
+        Ok(report) => {
+            if let Some(note) = &report.note {
+                eprintln!("aviso: {note}");
+            }
+            print!("{}", report.text);
+            Outcome::success(report.text)
         }
         Err(err) => {
             print_error(&err);

@@ -1594,18 +1594,22 @@ fn render_exec(
     frame.render_widget(block, area);
 
     // Faixa do mascote: pato à esquerda, fase + últimas entradas do feed
-    // à direita. A altura é a da arte (5 linhas) ou o que couber.
-    let strip_h = 5.min(inner.height);
+    // à direita. Altura e largura saem do PRÓPRIO pato — a grade de 16 × 15
+    // em meio-bloco ocupa 8 linhas, a arte de 7 bits ocupa 5 (ADR-0048);
+    // número fixo aqui desalinha a faixa na troca de arte ou de modo.
+    let (duck_w, duck_h) = crate::tui::widgets::duck::footprint(glyphs);
+    let strip_h = duck_h.min(inner.height);
     let strip = Rect {
         height: strip_h,
         ..inner
     };
     let duck = Duck::new(activity.state, seed);
-    crate::tui::widgets::duck::render(frame.buffer_mut(), strip, duck, tick, palette);
-    if strip.width > 12 && strip.height > 0 {
+    crate::tui::widgets::duck::render(frame.buffer_mut(), strip, duck, tick, palette, glyphs);
+    let feed_x = duck_w.saturating_add(2);
+    if strip.width > feed_x {
         let feed_area = Rect {
-            x: strip.x + 11,
-            width: strip.width - 11,
+            x: strip.x.saturating_add(feed_x),
+            width: strip.width.saturating_sub(feed_x),
             ..strip
         };
         frame.render_widget(feed_paragraph(activity, palette), feed_area);

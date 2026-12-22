@@ -124,6 +124,37 @@ pub enum Error {
     )]
     ReaFailed { exit: String, hint: String },
 
+    /// ADR-0047: o WezTerm (terminal host) não existe nesta máquina — nem o
+    /// override `KIRA_WEZTERM_BIN` aponta para um arquivo, nem um `wezterm`
+    /// executável está no PATH. Resolução ANTES de qualquer spawn (padrão do
+    /// scan/rea): ausência nunca vira tentativa de execução.
+    #[error(
+        "o WezTerm não foi encontrado — instale o WezTerm (https://wezfurlong.org/wezterm/installation) e confirme que o comando `wezterm` está no PATH, ou defina KIRA_WEZTERM_BIN com o caminho completo do binário"
+    )]
+    WeztermMissing,
+
+    /// ADR-0047: o WezTerm não pôde ser executado (permissão, formato do
+    /// arquivo). A mensagem aponta o que conferir — nunca o erro cru do OS.
+    #[error(
+        "não foi possível executar o WezTerm: {source} — confira a permissão de execução do binário apontado por KIRA_WEZTERM_BIN (ou do `wezterm` no PATH) e rode `kira term` de novo"
+    )]
+    WeztermSpawn {
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// ADR-0047 (fail-open, D4): a config bundled não pôde ser gravada em
+    /// `.kira/wezterm.lua`. O `kira term` NÃO para por isso — a janela abre
+    /// com a config padrão do usuário e a nota explica o porquê.
+    #[error(
+        "não foi possível gravar a config do WezTerm em '{path}': {source} — confira a permissão do diretório; a janela abrirá com a sua config padrão do WezTerm"
+    )]
+    WeztermConfigWrite {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
     /// PR16: a ação pedida em `kira schedule add` não existe no ciclo. Listar
     /// as válidas é o que torna o erro acionável — nunca um "valor inválido"
     /// mudo.
@@ -707,6 +738,20 @@ mod tests {
                 Error::ReaFailed {
                     exit: "1".to_string(),
                     hint: " (dica: runtime inválido)".to_string(),
+                },
+            ),
+            ("WeztermMissing", Error::WeztermMissing),
+            (
+                "WeztermSpawn",
+                Error::WeztermSpawn {
+                    source: std::io::Error::other("permissão negada"),
+                },
+            ),
+            (
+                "WeztermConfigWrite",
+                Error::WeztermConfigWrite {
+                    path: "/proj/.kira/wezterm.lua".to_string(),
+                    source: std::io::Error::other("negado"),
                 },
             ),
         ];

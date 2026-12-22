@@ -43,6 +43,7 @@ pub mod shellline;
 pub mod skills;
 pub mod stack;
 pub mod store;
+pub mod term;
 pub mod triage;
 pub mod trust;
 pub mod tui;

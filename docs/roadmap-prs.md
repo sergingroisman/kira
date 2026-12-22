@@ -164,6 +164,19 @@ Ordem: PR34 → PR35 → PR36/37 → PR38/39/40 → PR41 → PR42 (43 é W6).
 | PR42 | Watchdogs de budget 50/75/90% na spec W5 (doc-only) | ✅ entregue (**PR #123**, mergeado 16/Nov) — `docs/kira-w5-loop.md` §"Watchdogs de budget": 50% nota informativa, 75% aviso + sugestão de `token_profile: budget` (PR40), 90% para e registra pendência sem gastar a reserva; degrau atingido não é erro, budget estourado ≠ aprovação, cada degrau emite 1× por dia, cache hit não consome. D12 (percentuais) registrada como proposta sobre o mandato de 50 chamadas/dia |
 | PR43 | Painel de economia no dashboard (1 campo por PR; lê, nunca escreve — prova `dashboard_e2e`) | **W6** (pós-M2) |
 
+## Onda WE — WezTerm terminal host (A/B/C)
+
+Plano em [`kira-wezterm-implementacao.md`](kira-wezterm-implementacao.md), decisão
+em [ADR-0047](adr/ADR-0047-wezterm-terminal-host.md). Degraus: **A** `kira term`
+(resolver + spawn, mesmo contrato do `kira rea`), **B** `wezterm.lua` bundled
+(tema/teclas), **C** mux (`wezterm cli`) — registrado, não implementado.
+
+| PR | Objetivo | Status |
+|---|---|---|
+| **wezterm-1** | `kira term` (`src/term/mod.rs` + `Command::Term`): resolução `KIRA_WEZTERM_BIN`/PATH, spawn `wezterm start --cwd … -- …`, trilha, e2e com shim | a confirmar |
+| **wezterm-2** | `wezterm.lua` bundled (`include_str!`), `write_config` em `.kira/` com `guard::path`, golden de texto + prova de isolamento do `~/.wezterm.lua` | a confirmar |
+| **wezterm-3** | mux (`wezterm cli spawn`) — só após A+B aceitos e TUI estável | backlog |
+
 ## Permanece REJEITADO
 
 Daemon Axum/SSE · DB além do SQLite `bundled` · embeddings/semantic search (pós-M2) ·
