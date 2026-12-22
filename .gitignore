@@ -1,0 +1,8 @@
+.kira/
+.kombai/
+node_modules/
+target/
+dist/
+*.db
+*.db-wal
+*.db-shm
