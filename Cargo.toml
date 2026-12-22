@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = ["bin"]
+
+# TODO(OWNER): [workspace.package] para versionar tudo num lugar só.
+# Persona §8: versões lockadas = confiança imediata — o Cargo.lock nunca sai do commit.

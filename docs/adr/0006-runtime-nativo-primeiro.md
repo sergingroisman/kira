@@ -40,3 +40,19 @@ b) Nativo primeiro (decisão): Bun + Rust nativos no Windows (Git Bash como shel
 - `install-check`/`e2e` do CI do v1 não se aplicam à branch (v3 evolui o seu).
 - Persona §8 (versões lockadas) fica mais importante sem container: o dev nativo
   tem a versão da SUA máquina — o repo locka tudo que pode.
+
+## Adendo do dono (22/12/2026, 2ª rodada) — prova em container: ADIADA, não descartada
+
+A sonda em debian:slim não foi arquivada em silêncio. Registro explícito:
+
+1. **A decisão de runtime nativo foi do dono** (opção B confirmada na rodada 22/12) —
+   proposta do Hermes, escolha do dono, com o fato no centro: a máquina real não tem
+   Docker nem WSL.
+2. **A prova do produto em container fica ADIADA até o container v3 existir** — a
+   sonda original (determinismo host×container em debian:slim) volta junto com a
+   via de distribuição em Docker, quando ela for reativada por nova ADR. Instalação
+   v3 via Docker segue sendo decisão firmada do dono como ALVO de distribuição;
+   o que mudou é a ORDEM (nativo primeiro), não o alvo.
+3. **Em dev local, a R0b1 valida o bin puro** (build nativo, determinismo via
+   `tests/golden.rs`, WAL no filesystem local) — e é suficiente para o fluxo
+   ponta a ponta da F1.

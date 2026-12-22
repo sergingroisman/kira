@@ -1,0 +1,10 @@
+{
+  "generation": 1,
+  "item": {
+    "id": 900101,
+    "fields": {
+      "System.Title": "bug 01 — pr draft sai oco quando o triage veio de --file",
+      "System.Description": "<div>Ao rodar o pr draft depois de gerar um triage com --file, o rascunho sai sem o diagnostico: o texto de triage nao aparece, apenas o cabecalho. Suspeita em src/main.rs:214 e src/prdraft.rs:80; store em src/store/mod.rs.</div>"
+    }
+  }
+}

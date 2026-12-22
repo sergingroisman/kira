@@ -1,0 +1,18 @@
+[package]
+name = "kira"
+version = "0.1.0"
+edition = "2021"
+description = "KIRA v3 — o patinho de borracha vivo do projeto (sustentação com evidência)"
+
+# TODO(OWNER): descomente e LOCKE as versões (decisão sua — são as 3 sugeridas pela spec;
+# a regra da persona §2 vale: dependência nova só se economiza 100+ linhas — clap e serde passam).
+[dependencies]
+# clap = { version = "4.?.?", features = ["derive"] }
+# serde = { version = "1.?.?", features = ["derive"] }
+# serde_json = "1.?.?"
+
+# TODO(OWNER): dev-dependencies para o golden (sha2? ou compare byte a byte com std)
+
+[[bin]]
+name = "kira"            # ADR-0001: o binário carrega o nome do produto
+path = "src/main.rs"
