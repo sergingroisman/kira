@@ -4,14 +4,17 @@ version = "0.1.0"
 edition = "2021"
 description = "KIRA v3 — o patinho de borracha vivo do projeto (sustentação com evidência)"
 
-# TODO(OWNER): descomente e LOCKE as versões (decisão sua — são as 3 sugeridas pela spec;
-# a regra da persona §2 vale: dependência nova só se economiza 100+ linhas — clap e serde passam).
+# 3 dependências do bin (regra da persona §2: cada uma economiza 100+ linhas;
+# clap parse de CLI + derive, serde serialização, serde_json JSON).
+# Versões LOCKADAS (persona §8: versão lockada = confiança imediata).
 [dependencies]
-# clap = { version = "4.?.?", features = ["derive"] }
-# serde = { version = "1.?.?", features = ["derive"] }
-# serde_json = "1.?.?"
+clap = { version = "4.5.23", features = ["derive"] }
+serde = { version = "1.0.216", features = ["derive"] }
+serde_json = "1.0.133"
 
-# TODO(OWNER): dev-dependencies para o golden (sha2? ou compare byte a byte com std)
+# Dev-deps para o golden: std basta (compare byte a byte com fs::read, sem sha2
+# — sha2 só se precisar fingerprint do conteúdo, R0b1.1).
+[dev-dependencies]
 
 [[bin]]
 name = "kira"            # ADR-0001: o binário carrega o nome do produto

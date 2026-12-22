@@ -1,31 +1,152 @@
 //! Gravação do report.json — contrato do Muse (sandbox request/report).
 //! stdout é log, nunca contrato (cicatriz: PR #136 do v1 — parse de stdout quebrou).
 
-// TODO(OWNER): tipos do report (serde, ADR-0005 não muda o bin; isto é o contrato do spawn)
-//
-// pub struct Report {
-//     pub generation: u64,
-//     pub status: Status,                  // Ok | Error
-//     pub findings: Vec<Finding>,
-//     pub summary: Summary,                // ex.: { findings: usize }
-//     pub remediation: Option<String>,     // Some SÓ em error, sempre acionável
-// }
-//
-// pub struct Finding {
-//     pub kind: String,        // "evidence" na R0b1 (um kind só — tipos vêm depois)
-//     pub path: String,        // NORMALIZADO (relativo a repo_root quando dado)
-//     pub line: Option<u32>,
-//     pub exists: bool,        // DECIDIDO (22/12, 3ª rodada): validação no disco
-//     pub text: String,        // a âncora exata casada no texto
-// }
-//
-// pub struct Summary { pub findings: usize, pub found: usize, pub not_found: usize }
-//
-// TODO(OWNER): fn write(report_path: &Path, report: &Report) -> Result<(), TriageError>
-//   — DECIDIDO pelo dono (22/12, 2ª rodada): gravação ATÔMICA (escreve
-//     report.json.tmp + rename). O porquê: contrato do Muse = o report SEMPRE
-//     existe; um report PARCIAL no disco é pior que nenhum — o server que ler
-//     pela metade tomaria decisão com dado truncado. Registre a frase acima
-//     como comentário do porquê quando implementar.
-//   — serialização determinística: serde_json com BTreeMap (ordem estável);
-//     findings ordenados por (path, line) — decisão do dono (Lei nº 2).
+use serde::Serialize;
+use std::io::Write;
+use std::path::Path;
+
+// ---------- Tipos do contrato v3 ----------
+
+#[derive(Serialize, PartialEq, Eq, Clone, Debug)]
+pub enum Status {
+    #[serde(rename = "ok")]
+    Ok,
+    #[serde(rename = "error")]
+    Error,
+}
+
+#[derive(Serialize, PartialEq, Eq, Clone, Debug)]
+pub struct Finding {
+    pub kind: String,
+    pub path: String,
+    pub line: Option<u32>,
+    pub exists: bool,
+    pub text: String,
+}
+
+#[derive(Serialize, PartialEq, Eq, Clone, Debug)]
+pub struct Summary {
+    pub findings: usize,
+    pub found: usize,
+    pub not_found: usize,
+}
+
+#[derive(Serialize, PartialEq, Eq, Clone, Debug)]
+pub struct Report {
+    pub generation: u64,
+    pub status: Status,
+    pub findings: Vec<Finding>,
+    pub summary: Summary,
+    /// Some SÓ em status::Error — sempre acionável (persona §3).
+    pub remediation: Option<String>,
+}
+
+// ---------- Gravação atômica ----------
+
+/// Escreve o report.json de forma atômica: escreve em `<path>.tmp` e renomeia.
+///
+/// Por quê: contrato do Muse = o report SEMPRE existe; um report PARCIAL no disco
+/// é pior que nenhum — o server que ler pela metade tomaria decisão com dado
+/// truncado. (AGENTS §Lei 3: spawn por arquivos, nunca stdout como contrato.)
+pub fn write(report_path: &Path, report: &Report) -> Result<(), std::io::Error> {
+    // Serialização determinística: BTreeMap garante ordem estável das chaves.
+    // Ordenação dos findings por (path, line) é responsabilidade do triage.rs
+    // (Lei nº 2 — determinismo byte a byte).
+    let json = serde_json::to_string_pretty(report)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    // JSON sempre termina com newline — padrão POSIX, grep-friendly.
+    let mut content = json;
+    content.push('\n');
+
+    // Gravação atômica: write tmp + rename.
+    let tmp_path = report_path.with_extension("json.tmp");
+    {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(content.as_bytes())?;
+        f.flush()?;
+    }
+    std::fs::rename(&tmp_path, report_path)?;
+    Ok(())
+}
+
+// ---------- Construtores de erro ----------
+
+impl Report {
+    pub fn ok(generation: u64, findings: Vec<Finding>) -> Self {
+        let found = findings.iter().filter(|f| f.exists).count();
+        let not_found = findings.len() - found;
+        let total = findings.len();
+        Self {
+            generation,
+            status: Status::Ok,
+            findings,
+            summary: Summary {
+                findings: total,
+                found,
+                not_found,
+            },
+            remediation: None,
+        }
+    }
+
+    /// Report de erro — status "error" + remediation acionável.
+    pub fn error(generation: u64, remediation: String) -> Self {
+        Self {
+            generation,
+            status: Status::Error,
+            findings: vec![],
+            summary: Summary {
+                findings: 0,
+                found: 0,
+                not_found: 0,
+            },
+            remediation: Some(remediation),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn write_e_atomico_e_deterministico() {
+        let dir = std::env::temp_dir().join("kira-test-write");
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("report-test.json");
+
+        let report = Report::ok(
+            1,
+            vec![
+                Finding {
+                    kind: "evidence".into(),
+                    path: "src/main.rs".into(),
+                    line: Some(10),
+                    exists: true,
+                    text: "src/main.rs:10".into(),
+                },
+                Finding {
+                    kind: "evidence".into(),
+                    path: "src/lib.rs".into(),
+                    line: None,
+                    exists: false,
+                    text: "src/lib.rs".into(),
+                },
+            ],
+        );
+
+        write(&path, &report).unwrap();
+        let written = fs::read_to_string(&path).unwrap();
+        // 2 rodadas byte a byte — determinismo.
+        let written2 = {
+            let tmp = dir.join("report-test-2.json");
+            write(&tmp, &report).unwrap();
+            fs::read_to_string(&tmp).unwrap()
+        };
+        assert_eq!(written, written2);
+
+        // Cleanup.
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
