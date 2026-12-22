@@ -68,7 +68,14 @@ fi
 
 say WAL "banco em filesystem local com WAL ativo (modo do estado .kira/)"
 DB=$(find "$WORK/v1" -name 'store.db' 2>/dev/null | head -1)
-[ -n "$DB" ] || fail "store.db não foi criado — estado não persistiu"
+if [ -z "$DB" ]; then
+  if grep -q "Ollama não está rodando" "$WORK/run1.log" 2>/dev/null; then
+    say WARN "store.db não existe: o triage morreu no Ollama antes de abrir o estado — WAL fica para a tua máquina (com Ollama vivo)"
+    say PASS "R0 nativa (parcial): build OK, erro acionável OK — WAL pendente de ambiente com Ollama"
+    exit 0
+  fi
+  fail "store.db não foi criado e o triage não morreu no Ollama — estado não persistiu (investigar)"
+fi
 if [ -f "$DB-wal" ]; then
   say OK "WAL ativo ($DB-wal presente)"
 else
