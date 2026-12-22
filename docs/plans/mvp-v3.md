@@ -89,7 +89,7 @@ kira/  (branch v3/ground-up — main intacta como consulta; 49 ADRs do v1 ficam 
 |---|---|---|---|
 | R0 | Sonda nativa na máquina do dono | `scripts/r0-probe.sh` (Git Bash) PASSA: bin v1 (referência) compila nativo; triage roda com Ollama local OU falha com erro acionável (v1 é LLM-based — "offline" = sem PAT); WAL no filesystem local. Determinismo byte a byte = gate do R0b (`tests/golden.rs`) | qualquer linha do v3 |
 | R0b | Bin novo mínimo | `kira triage --file <request.json>` offline: parser + regras determinísticas, report.json com remediation; tests/golden.rs verde | ADO, LLM, rede, wiki |
-| F0 | Esqueleto nativo | `bun run dev` sobe server + web; `cargo run -p kira -- triage` compila; `GET /api/health` 200 com versão; ci.yml mínimo verde | Feed real; compose (ADR-0006) |
+| F0 | Esqueleto nativo | `bun run dev` sobe server + web; `cargo run -p kira -- triage` compila; `GET /api/health` 200 com versão; ci.yml mínimo verde; **SPIKE `bun --compile` (ADR-0007) com veredito registrado** | Feed real; compose (ADR-0006); empacotamento final (ADR-0007 decide) |
 | F1 | Ponte offline | composer → `POST /api/project/sync` (bug JSON) → spawn do bin → caso com `awaiting_approval` + `generation` no DB → card Diagnostics no Feed com pílula de estado | LLM, rede |
 | F2 | Feed v0 | rodada gera 3–5 posts (pesquisa web + reflexão Go Plus) com fonte citada; custo da rodada medido E visível no card; schedule + rounds no schema; scheduler minimal com lock | UI Rotinas (tela 7), embeddings |
 | F3 | Feed ↔ RAG | posts linkam casos/wiki; FTS5 primeiro; embeddings só depois de medido | Drive, livros externos |
