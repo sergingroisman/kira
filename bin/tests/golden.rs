@@ -9,11 +9,21 @@ use std::process::Command;
 // #[test]
 // fn report_e_byte_a_byte_deterministico() {
 //     1. cargo bin path: env!("CARGO_BIN_EXE_kira")  ← o cargo entrega o binário compilado
-//     2. roda: kira triage --request tests/fixtures/request-900101.json --report <tmp>
-//     3. roda DE NOJO para <tmp2>
-//     4. compara os dois reports byte a byte (fs::read + assert_eq)
-//        — e/ou compare contra fixtures/expected-report-900101.json quando você
-//          decidir o shape final do report
+//     2. MATERIALIZA o request num tmp com repo_root = bin/tests/fixtures/repo/
+//        (o fixture estático é template — repo_root é caminho de máquina, o teste
+//        preenche; assim o expected estático fica estável)
+//     3. roda: kira triage --request <tmp>/request.json --report <tmp>/report.json
+//     4. roda DE NOVO para <tmp2>
+//     5. compara os dois reports byte a byte (determinismo)
+//        E compara contra fixtures/expected-report-900101.json (contrato congelado —
+//        exists:true porque o repo-fake TEM os 3 arquivos)
+// }
+//
+// #[test]
+// fn evidencia_fantasma_vira_not_found() {
+//     fixture bogus (ver tests/fixtures/repo/LEIA-ME.md): âncora que não existe
+//     no repo-fake => exists:false · summary found:0 · not_found:1
+//     (a evidência fantasma não engana nem o LLM nem o dev)
 // }
 //
 // TODO(OWNER): segundo teste — o caminho de erro

@@ -31,6 +31,40 @@
 //
 // TODO(OWNER): a regra do juiz — decisões do dono aplicadas:
 //
+// GRAMÁTICA DA ÂNCORA (contrato do golden; Description do fixture request-900101):
+//   âncora = caminho_com_barras [ ":" digitos ]
+//   Algoritmo stdlib (sem regex crate — decisão do dono):
+//     1. split do texto em whitespace (campos de texto do item)
+//     2. aparar pontuação das PONTAS do token: `.,;()<>"'` — o `:` INTERNO
+//        sobrevive (é o separador de linha); `:` na ponta direita = sem linha
+//     3. descartar token que não contém '/' (filtra "diagnostico:" e HTML)
+//        e token que começa com '<' (tags sobrevivem ao trim de pontas — filtrar antes)
+//     4. split_once(':'):
+//        - esquerda tem '/' E direita parseia como u32  → âncora COM linha
+//        - sem ':' OU direita não é dígito              → âncora SEM linha,
+//          desde que o ÚLTIMO segmento da esquerda contenha '.' (a extensão
+//          — filtra "</div>", que tem '/' mas não '.')
+//     5. dedupe: mesma (path, line) = 1 finding (decida: recomendo dedupe; registre)
+//     6. ordenar por (path, line) — Lei nº 2 (a ordem de extração NÃO é a ordem final)
+//   Limitação registrada (comente no código): âncora exige '/' — "Cargo.toml" solto
+//   na raiz não ancora na R0b1; âncora relativa ao repo é futuro.
+//
+// DECISÃO DO DONO (22/12, 3ª rodada — brainstorm REA incorporado):
+//
+//   7. NORMALIZAÇÃO mínima (fase 1, sem heurística): request.json ganha campo
+//      OPCIONAL `repo_root` (o server preenche a partir da F1); ausente =>
+//      fallback cwd. Normalizar: absoluto => strip_prefix(repo_root);
+//      relativo => trim "./" + separador '\' vira '/'. Heurística multi-stack
+//      (.git/Cargo.toml/package.json/...) é R0b1.1 — NUNCA LLM (filesystem, Lei nº 5).
+//   8. VALIDAÇÃO DE EXISTÊNCIA: cada âncora vira fs::metadata(relativo a
+//      repo_root) => finding.exists (bool). Evidência fantasma não engana
+//      o LLM nem o dev. summary ganha found/not_found.
+//   — Nota de determinismo: `exists` depende do ESTADO DO REPO, que é parte
+//     da entrada avaliada (não é relógio nem aleatoriedade). Por isso o
+//     golden roda contra o repo-fake controlado em tests/fixtures/repo/ —
+//     duas rodadas contra o MESMO estado => byte a byte. Proposta de ajuste
+//     de palavra na Lei nº 2 do AGENTS (com o dono).
+//
 // pub fn run(request_path: &Path, report_path: &Path) -> Result<Summary, TriageError>
 //   1. ler request.json (serde) — malformado => TriageError com remediation
 //   2. extrair âncoras de evidência SEM regex crate (DECIDIDO: stdlib primeiro —

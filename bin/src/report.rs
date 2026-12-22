@@ -12,11 +12,14 @@
 // }
 //
 // pub struct Finding {
-//     pub kind: String,        // "evidence" na R0b (um kind só — tipos vêm depois)
-//     pub path: String,
+//     pub kind: String,        // "evidence" na R0b1 (um kind só — tipos vêm depois)
+//     pub path: String,        // NORMALIZADO (relativo a repo_root quando dado)
 //     pub line: Option<u32>,
-//     pub text: String,
+//     pub exists: bool,        // DECIDIDO (22/12, 3ª rodada): validação no disco
+//     pub text: String,        // a âncora exata casada no texto
 // }
+//
+// pub struct Summary { pub findings: usize, pub found: usize, pub not_found: usize }
 //
 // TODO(OWNER): fn write(report_path: &Path, report: &Report) -> Result<(), TriageError>
 //   — DECIDIDO pelo dono (22/12, 2ª rodada): gravação ATÔMICA (escreve

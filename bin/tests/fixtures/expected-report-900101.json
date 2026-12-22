@@ -6,23 +6,28 @@
       "kind": "evidence",
       "path": "src/main.rs",
       "line": 214,
+      "exists": true,
       "text": "src/main.rs:214"
     },
     {
       "kind": "evidence",
       "path": "src/prdraft.rs",
       "line": 80,
+      "exists": true,
       "text": "src/prdraft.rs:80"
     },
     {
       "kind": "evidence",
       "path": "src/store/mod.rs",
       "line": null,
+      "exists": true,
       "text": "src/store/mod.rs"
     }
   ],
   "summary": {
-    "findings": 3
+    "findings": 3,
+    "found": 3,
+    "not_found": 0
   },
   "remediation": null
 }
