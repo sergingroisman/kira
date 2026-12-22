@@ -28,7 +28,7 @@ mascote; a identidade visual mora em docs/marca/README.md.
 ## Lei do domínio
 
 1. Invariante do Caso: um caso só existe com evidência arquivo:linha. Toda afirmação do produto carrega evidência.
-2. Determinismo: mesma entrada → mesmo output byte a byte. Findings sem timestamp nem nada de máquina (gate M1 — provado pelo `tests/golden.rs` do R0b, não pela sonda).
+2. Determinismo: mesma entrada → mesmo output byte a byte. Findings sem timestamp, sem relógio, sem aleatoriedade; repo snapshot é entrada (gate M1 — provado pelo `tests/golden.rs` do R0b1, não pela sonda).
 3. Spawn por arquivos: `request.json` + `report.json` em caminho declarado. stdout é log, nunca contrato (cicatriz: PR #136).
 4. Estado nasce completo em F1: `awaiting_approval` + `generation`. Migrar estado depois é dívida que não criamos.
 5. LLM é o último recurso: `// LLM porque: <razão>` em toda chamada. O determinístico vem antes.
