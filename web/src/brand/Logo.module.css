@@ -1,0 +1,26 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--logo-gap);
+  flex: none;
+  line-height: 1;
+}
+
+.word {
+  font-family: var(--font-ui);
+  font-size: var(--logo-word);
+  font-weight: 700;
+  letter-spacing: var(--wordmark-tracking);
+  line-height: 1;
+  color: var(--fg-default);
+  white-space: nowrap;
+}
+
+/* no escuro o pato não muda de cor: só o texto vira creme */
+.dark .word {
+  color: var(--fg-on-dark);
+}
+
+.cursor {
+  color: var(--color-orange);
+}

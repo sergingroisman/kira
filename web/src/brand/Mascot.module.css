@@ -1,0 +1,20 @@
+/*
+ * A arte aprovada (190 × 177) tem o cursor `_` solto em x 159–181, a 1 px do
+ * bico. A marca é 158,5 × 177 — o resto era o cursor, que não faz parte do
+ * desenho. Em vez de reexportar o PNG, a caixa do wrapper corta os 16,58% da
+ * direita: 1 / 0,83421 = 1,19874 de largura e a sobra fica fora da caixa.
+ */
+.flat {
+  display: inline-flex;
+  flex: none;
+  aspect-ratio: var(--mark-ratio);
+  overflow: hidden;
+  line-height: 0;
+  user-select: none;
+}
+
+.flat img {
+  display: block;
+  width: 119.87%;
+  height: auto;
+}

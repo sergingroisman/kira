@@ -54,6 +54,7 @@
 | **0041** | **Wiki do KIRA: fonte viva local + espelho público `docs/kira-wiki/` + GitHub Wiki (1 clique do dono)** | **aceito** — decisão do dono 14/Nov | `ADR-0041-wiki-kira-fonte-local-espelho-publico.md` |
 | **0047** | **WezTerm como terminal host do KIRA (`kira term` + config + mux registrado)** | **proposto** — aguarda aceite do dono | `ADR-0047-wezterm-terminal-host.md` |
 | **0048** | **Arte do mascote no terminal: grade 16 × 15 aprovada em meio-bloco, 7 bits no `KIRA_GLYPHS=ascii`** | **implementado** — aguarda aceite do dono | `ADR-0048-arte-do-mascote-em-grade.md` |
+| **0049** | **Feed: agrupamento por dia, pendência é filtro (não tela), laranja como forma no creme e texto no escuro** | **aceito** — decisão do dono 22/Dez (form do design) | `ADR-0049-trilha-agrupamento-e-acento.md` |
 
 ## O que **não** é ADR aqui
 

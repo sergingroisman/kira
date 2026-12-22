@@ -1,0 +1,132 @@
+/*
+ * Tokens da marca KIRA.
+ * Fonte de verdade de cor, espaço, raio, tipografia e movimento.
+ * Nenhum componente usa HEX, px de espaçamento ou duração solta.
+ */
+
+:root {
+  /* cor — marca */
+  --color-yellow: #ffc531;
+  --color-yellow-soft: #ffd75c;
+  --color-yellow-deep: #e9a50f;
+  --color-orange: #ff7a1a;
+  --color-ink: #111111;
+  --color-cream: #fff9ef;
+
+  /* cor — superfície */
+  --surface-canvas: var(--color-cream);
+  --surface-card: #ffffff;
+  --surface-sunken: #fffdf8;
+  --surface-tint: #fff3da;
+  --surface-dark: #111111;
+  --surface-dark-soft: #1a1a1a;
+
+  /* cor — linha */
+  --border-hairline: #f0e6d4;
+  --border-strong: #e7d9bf;
+  --border-dark: #2a2620;
+
+  /* cor — texto */
+  --fg-default: #111111;
+  --fg-muted: #8a8072;
+  --fg-subtle: #b3a995;
+  --fg-on-dark: #fff9ef;
+  --fg-on-dark-muted: #7e7568;
+
+  /* cor — texto auxiliar e interação (nasceram de HEX solto nos componentes) */
+  --fg-on-yellow: #3a2e07;
+  --fg-soft: #5c5346;
+  --fg-nav: #3e382e;
+  --fg-icon: #6b6355;
+  --fg-on-solid: #ffffff;
+  --color-yellow-hi: #ffd050;
+  --color-orange-hi: #ff8c3c;
+  --surface-nav-hover: #fbf3e4;
+  --border-chip: #f6dfaf;
+  --border-row: #f6eedf;
+
+  /* cor — destaque da sugestão */
+  --surface-accent: #fffdf5;
+  --surface-accent-strong: #fff0cc;
+  --border-accent: #f6e2b8;
+
+  /* cor — carregando */
+  --surface-skeleton: #f8f1e3;
+
+  /* cor — estado */
+  --ok: #2e9e63;
+  --ok-bg: #eaf7ef;
+  --warn: #a8761b;
+  --warn-bg: #fff6e3;
+  --danger: #c2503a;
+  --danger-bg: #fbede9;
+
+  /* espaço — múltiplos de 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* raio */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /*
+   * tipografia — identidade fechada em DUAS famílias (22/dez/2026):
+   * Inter para interface, display e wordmark; JetBrains Mono para código,
+   * números e rótulos. Não existe família de display separada: o peso e o
+   * tracking é que fazem o papel de display (ver .t-h1 em global.css).
+   */
+  --font-ui: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --text-h1: 26px;
+  --text-h2: 15px;
+  --text-body: 14px;
+  --text-sm: 13px;
+  --text-xs: 11.5px;
+  --text-micro: 10px;
+
+  /* sombra */
+  --shadow-card: 0 8px 20px rgba(120, 95, 40, 0.06);
+  --shadow-pop: 0 6px 16px rgba(17, 17, 17, 0.08);
+
+  /* movimento */
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-idle: 2800ms;
+  --motion-pixel-step: 83ms; /* 12 fps */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.4, 1);
+
+  /*
+   * marca — geometria e mínimos. Fonte: canvas kira-ux-2027, nó AA.
+   * Contraste medido (WCAG, sobre #FFF9EF e #111111):
+   *   amarelo  #FFC531  1,51:1 no creme · 11,94:1 no #111
+   *   profundo #E9A50F  2,03:1         ·  8,95:1
+   *   laranja  #FF7A1A  2,49:1         ·  7,14:1
+   *   tinta    #111111  18,03:1        ·  7,24:1 sobre laranja, 11,94:1 sobre amarelo
+   * Sobre creme a marca se sustenta pela forma: o olho em tinta é quem carrega
+   * a leitura. No escuro o amarelo chega a 11,94:1 e dispensa contorno.
+   */
+  --mark-ratio: 158.5 / 177; /* caixa da marca: o cursor sai, o bico fica */
+  --mark-min: 24px; /* flat abaixo disso perde olho e chevron */
+  --lockup-min: 20px; /* marca do lockup; wordmark a 0,58 = 11,6 px */
+  --symbol-min: 24px;
+  --lockup-gap: 0.25; /* respiro = 0,25 da altura da marca, nos 4 lados */
+  --wordmark-tracking: -0.045em;
+  --wordmark-scale: 0.58; /* corpo do wordmark = 0,58 da altura da marca */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+}
