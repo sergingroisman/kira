@@ -1,11 +1,11 @@
-//! Gravação do report.json — contrato do Muse (sandbox request/report).
-//! stdout é log, nunca contrato (cicatriz: PR #136 do v1 — parse de stdout quebrou).
+//! Report.json writing — Muse contract (sandbox request/report).
+//! stdout is log, never contract (scar: v1 PR #136 — stdout parsing broke).
 
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
 
-// ---------- Tipos do contrato v3 ----------
+// ---------- Contract types ----------
 
 #[derive(Serialize, PartialEq, Eq, Clone, Debug)]
 pub enum Status {
@@ -37,39 +37,40 @@ pub struct Report {
     pub status: Status,
     pub findings: Vec<Finding>,
     pub summary: Summary,
-    /// Some SÓ em status::Error — sempre acionável (persona §3).
+    /// Some ONLY on status::Error — always actionable (persona §3).
     pub remediation: Option<String>,
 }
 
-// ---------- Gravação atômica ----------
+// ---------- Atomic writing ----------
 
-/// Escreve o report.json de forma atômica: escreve em `<path>.tmp` e renomeia.
+/// Writes report.json atomically: writes to `<path>.tmp` then renames.
 ///
-/// Por quê: contrato do Muse = o report SEMPRE existe; um report PARCIAL no disco
-/// é pior que nenhum — o server que ler pela metade tomaria decisão com dado
-/// truncado. (AGENTS §Lei 3: spawn por arquivos, nunca stdout como contrato.)
+/// Why: Muse contract = report ALWAYS exists; a PARTIAL report on disk is worse
+/// than none — the server reading halfway would make decisions with truncated data.
+/// (AGENTS §Law 3: spawn by files, never stdout as contract.)
 pub fn write(report_path: &Path, report: &Report) -> Result<(), std::io::Error> {
-    // Serialização determinística: BTreeMap garante ordem estável das chaves.
-    // Ordenação dos findings por (path, line) é responsabilidade do triage.rs
-    // (Lei nº 2 — determinismo byte a byte).
+    // Deterministic serialization: BTreeMap guarantees stable key order.
+    // Finding ordering by (path, line) is triage.rs's responsibility
+    // (Law #2 — byte-a-byte determinism).
     let json = serde_json::to_string_pretty(report)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-    // JSON sempre termina com newline — padrão POSIX, grep-friendly.
+        .map_err(|e| std::io::Error::other(e))?;
+    // JSON always ends with newline — POSIX standard, grep-friendly.
     let mut content = json;
     content.push('\n');
 
-    // Gravação atômica: write tmp + rename.
+    // Atomic writing: write tmp + rename.
     let tmp_path = report_path.with_extension("json.tmp");
     {
         let mut f = std::fs::File::create(&tmp_path)?;
         f.write_all(content.as_bytes())?;
         f.flush()?;
+        f.sync_all()?; // Flush to kernel, not just userspace — prevents truncated tmp on crash.
     }
     std::fs::rename(&tmp_path, report_path)?;
     Ok(())
 }
 
-// ---------- Construtores de erro ----------
+// ---------- Error constructors ----------
 
 impl Report {
     pub fn ok(generation: u64, findings: Vec<Finding>) -> Self {
@@ -89,7 +90,7 @@ impl Report {
         }
     }
 
-    /// Report de erro — status "error" + remediation acionável.
+    /// Error report — status "error" + actionable remediation.
     pub fn error(generation: u64, remediation: String) -> Self {
         Self {
             generation,
@@ -111,8 +112,8 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn write_e_atomico_e_deterministico() {
-        let dir = std::env::temp_dir().join("kira-test-write");
+    fn write_is_atomic_and_deterministic() {
+        let dir = std::env::temp_dir().join(format!("kira-test-write-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let path = dir.join("report-test.json");
 
@@ -138,7 +139,7 @@ mod tests {
 
         write(&path, &report).unwrap();
         let written = fs::read_to_string(&path).unwrap();
-        // 2 rodadas byte a byte — determinismo.
+        // 2 runs byte-a-byte — determinism.
         let written2 = {
             let tmp = dir.join("report-test-2.json");
             write(&tmp, &report).unwrap();
