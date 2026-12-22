@@ -239,14 +239,28 @@ fn extrair_ancoras(texto: &str) -> Vec<Anchor> {
             continue;
         }
 
-        // Passo 3: descartar tokens que não contêm '/' (filtra "diagnostico:", "https:", etc).
+        // Passo 3b: descartar URLs (http:// ou https://).
+        if token.starts_with("http://") || token.starts_with("https://") {
+            continue;
+        }
+
+        // Passo 3c: descartar drive letters Windows (C:, D:, etc.).
+        // Regex-free: 1 char alfabético seguido de ':' no início.
+        if token.len() >= 2 && token.as_bytes()[1] == b':' && token.as_bytes()[0].is_ascii_alphabetic() {
+            continue;
+        }
+
+        // Passo 3d: descartar tokens que não contêm '/' (filtra "diagnostico:" etc).
         if !token.contains('/') {
             continue;
         }
 
         // Passo 4: separar path de linha.
         if let Some((esq, dir)) = token.split_once(':') {
-            // esquerda tem '/' — já garantido acima.
+            // esquerda deve ter '/' E extensão (ponto após o último '/')
+            if !esq.contains('/') || !tem_extensao(esq) {
+                continue;
+            }
             let path = esq;
             // direita: se parseia como u32 => âncora com linha.
             if let Ok(linha) = dir.parse::<u32>() {
@@ -369,6 +383,23 @@ mod tests {
         assert_eq!(ancora_brutas.len(), 1);
         assert_eq!(ancora_brutas[0].path, "src/main.rs");
         assert_eq!(ancora_brutas[0].line, Some(1));
+    }
+
+    #[test]
+    fn descarta_urls() {
+        let texto = "veja https://github.com/foo/bar/blob/main/src/main.rs:214 e src/lib.rs:10";
+        let anc = extrair_ancoras(texto);
+        // Só src/lib.rs:10 deve ficar — a URL inteira é descartada.
+        assert_eq!(anc.len(), 1);
+        assert_eq!(anc[0].path, "src/lib.rs");
+    }
+
+    #[test]
+    fn descarta_drive_letter_windows() {
+        let texto = "C:/Users/foo/src/main.rs:10 e src/lib.rs:5";
+        let anc = extrair_ancoras(texto);
+        assert_eq!(anc.len(), 1);
+        assert_eq!(anc[0].path, "src/lib.rs");
     }
 
     #[test]
