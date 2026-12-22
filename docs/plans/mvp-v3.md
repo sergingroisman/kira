@@ -9,11 +9,13 @@ KIRA é o patinho de borracha vivo do projeto: pesquisa, reflete, diagnostica co
 evidência arquivo:linha. Para o dev com TDAH: você senta e o projeto já pensou por
 você — e o Feed é onde esse pensamento aparece.
 
-## 2 · Instalação e forma
+## 2 · Instalação e forma (ADR-0006: nativo primeiro)
 
-KIRA v3 é instalado VIA DOCKER, rodando local dentro da pasta de um projeto-alvo.
-O compose mora no projeto alvo; o estado é bind mount `./.kira:/data` com
-`KIRA_DB=/data/kira.db`. O `.kira/` é território do projeto (como no v1).
+KIRA v3 roda NATIVO na máquina do dev: `bun` (server + web) e `cargo run -p kira`
+(bin), estado em `.kira/` local, Git Bash como shell dos scripts (Windows sem
+WSL). Docker saiu do caminho crítico — `docker/` e compose são alvo de
+DISTRIBUIÇÃO opcional, revividos por nova ADR quando houver servidor.
+O `.kira/` é território do projeto (como no v1).
 
 ## 3 · Árvore dos 3 mundos (cada arquivo com propósito)
 
@@ -22,13 +24,8 @@ kira/  (branch v3/ground-up — main intacta como consulta; 49 ADRs do v1 ficam 
 ├─ AGENTS.md                    leis do v3 (aprovadas pelo dono)
 ├─ Cargo.toml                   workspace Rust: members = ["bin"]
 ├─ package.json                 workspaces Bun: web + server (versões lockadas)
-├─ docker-compose.yml           web estático + oven/bun API + bin debian:slim
-│                               + healthcheck + bind ./.kira:/data
-│                               + ollama opcional comentado (d3.1-nano depois)
-├─ docker/
-│  ├─ bin.Dockerfile            multi-stage rust → debian:slim
-│  ├─ server.Dockerfile         oven/bun
-│  └─ web.Dockerfile            build estático + caddy
+├─ docker/                      OPCIONAL (ADR-0006): Dockerfile(s) + compose voltam por
+│                               nova ADR quando houver destino de distribuição
 ├─ bin/                         MUNDO 1 — bin novo (R0b): offline, determinístico, sem ADO/LLM
 │  ├─ Cargo.toml                crate kira, [[bin]] name = "kira" (ADR-0001)
 │  ├─ src/main.rs               entrypoint; SÓ o subcomando `triage` existe em R0b
@@ -70,8 +67,8 @@ kira/  (branch v3/ground-up — main intacta como consulta; 49 ADRs do v1 ficam 
 │  │                            Skeleton · Icon · Sidebar · brand/* — reutilizados (§7.4)
 │  └─ src/styles/tokens.css     tokens vivos da marca (--kira-*); quem batiza é o design
 ├─ scripts/
-│  └─ r0-probe.sh               sonda R0: bin ATUAL (referência) em debian:slim —
-│                               spawn + contrato + determinismo byte a byte + WAL
+│  └─ r0-probe.sh               sonda R0 NATIVA (Git Bash): bin v1 como referência —
+│                               build + duas rodadas byte a byte + WAL no filesystem local
 ├─ .github/workflows/ci.yml     MÍNIMO: fmt+clippy -D warnings+test+build (Rust); lint+test (TS).
 │                               Cresce depois, sem virar gargalo. [entra na F0]
 └─ docs/                        adr/ (ledger zerado: 0001-0005) · plans/ · design/ · marca/ · re/
@@ -90,9 +87,9 @@ kira/  (branch v3/ground-up — main intacta como consulta; 49 ADRs do v1 ficam 
 
 | # | Fatia | DoD (verificável) | Fora de escopo |
 |---|---|---|---|
-| R0 | Sonda na máquina do dono | `scripts/r0-probe.sh` PASSA: bin v1 (referência) roda em debian:slim; determinismo byte a byte host×container; WAL vivo no bind mount | qualquer linha do v3 |
+| R0 | Sonda nativa na máquina do dono | `scripts/r0-probe.sh` (Git Bash) PASSA: bin v1 (referência) compila nativo; determinismo byte a byte entre duas rodadas; WAL no filesystem local | qualquer linha do v3 |
 | R0b | Bin novo mínimo | `kira triage --file <request.json>` offline: parser + regras determinísticas, report.json com remediation; tests/golden.rs verde | ADO, LLM, rede, wiki |
-| F0 | Esqueleto | `docker compose up` sobe 3 serviços; web abre na porta; `GET /api/health` 200 com versão; ci.yml mínimo verde | Feed real |
+| F0 | Esqueleto nativo | `bun run dev` sobe server + web; `cargo run -p kira -- triage` compila; `GET /api/health` 200 com versão; ci.yml mínimo verde | Feed real; compose (ADR-0006) |
 | F1 | Ponte offline | composer → `POST /api/project/sync` (bug JSON) → spawn do bin → caso com `awaiting_approval` + `generation` no DB → card Diagnostics no Feed com pílula de estado | LLM, rede |
 | F2 | Feed v0 | rodada gera 3–5 posts (pesquisa web + reflexão Go Plus) com fonte citada; custo da rodada medido E visível no card; schedule + rounds no schema; scheduler minimal com lock | UI Rotinas (tela 7), embeddings |
 | F3 | Feed ↔ RAG | posts linkam casos/wiki; FTS5 primeiro; embeddings só depois de medido | Drive, livros externos |
