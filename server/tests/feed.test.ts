@@ -59,12 +59,25 @@ describe("GET /api/feed — FeedStatus", () => {
     expect(((await res.json()) as { status: unknown }).status).toBeNull();
   });
 
-  test("config malformada não derruba o feed → status null", async () => {
+  test("config malformada não derruba o feed → status null e causa no stderr", async () => {
     writeConfig("[feed]\ncalls_max = [1, 2]\n");
-    const app = makeApp(tmp);
-    const res = await app.request("/api/feed");
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { status: unknown }).status).toBeNull();
+    const logged: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map((arg) => String(arg)).join(" "));
+    };
+    try {
+      const app = makeApp(tmp);
+      const res = await app.request("/api/feed");
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { status: unknown }).status).toBeNull();
+    } finally {
+      console.error = original;
+    }
+    const stderr = logged.join("\n");
+    expect(stderr).toContain("kira: feed status indisponível —");
+    expect(stderr).toContain("config.toml inválido");
+    expect(stderr).toContain("subconjunto");
   });
 
   test("com config completa → status real com zeros honestos e next_round_at", async () => {

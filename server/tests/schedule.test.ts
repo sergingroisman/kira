@@ -301,6 +301,26 @@ describe("nextDueAt (relógio fixo + tz fixtures)", () => {
     expect(nextDueAt(db, now)).toBe("2026-12-23T10:00:00.000Z");
   });
 
+  test("GAP de mola (America/New_York 08/03/2026): 02:30 inexistente desloca para o fim do gap", () => {
+    addSchedule("todo dia 02:30", "America/New_York");
+    // 2026-03-07T12:00Z = 07/03 07:00 EST (02:30 de 07/03 já passou) → próxima
+    // seria 08/03 02:30, que NÃO existe (salto 02:00→03:00). Semântica: projeta
+    // para frente do buraco → 03:30 EDT = 07:30Z.
+    expect(nextDueAt(db, new Date("2026-03-07T12:00:00.000Z"))).toBe(
+      "2026-03-08T07:30:00.000Z",
+    );
+  });
+
+  test("OVERLAP de outono (America/New_York 01/11/2026): 01:30 resolve para a PRIMEIRA ocorrência", () => {
+    addSchedule("todo dia 01:30", "America/New_York");
+    // 2026-11-01T00:00Z = 31/10 20:00 EDT → próxima 01:30 local em 01/11.
+    // 01:30 existe 2× (EDT = 05:30Z, EST = 06:30Z); semântica: instante mais
+    // cedo (primeira ocorrência), determinístico.
+    const due = nextDueAt(db, new Date("2026-11-01T00:00:00.000Z"));
+    expect(due).toBe("2026-11-01T05:30:00.000Z");
+    expect(nextDueAt(db, new Date("2026-11-01T00:00:00.000Z"))).toBe(due);
+  });
+
   test("rotina com expressão ou timezone inválida no banco é ignorada sem quebrar", () => {
     db.query(
       "INSERT INTO schedule (name, schedule_expr, scope, enabled, timezone, dedup_key, created_at) VALUES (?, ?, ?, 1, ?, ?, ?)",

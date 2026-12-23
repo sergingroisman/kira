@@ -129,12 +129,13 @@ export function getSchedule(db: Database, id: number): Schedule | null {
   return row ? mapSchedule(row) : null;
 }
 
-/// Cria a rotina com dedup_key nova (versão da rotina). `now` é injetável para
-/// teste hermético — o default é o relógio do server (API viva).
+/// Cria a rotina com dedup_key nova (versão da rotina). `now` é OBRIGATÓRIO —
+/// o relógio entra injetado (a rota passa ctx.now ?? new Date()); o store
+/// nunca lê relógio de máquina por conta própria (teste hermético).
 export function createSchedule(
   db: Database,
   input: CreateScheduleInput,
-  now: Date = new Date(),
+  now: Date,
 ): Schedule {
   const enabled = input.enabled ?? true;
   const result = db
@@ -289,8 +290,16 @@ function timeZoneOffsetMs(timeZone: string, instant: Date): number {
   return wallAsUtc - instantSeconds;
 }
 
-/// Converte hora de parede (Y-M-D H:M no fuso) para o instante UTC. Itera duas
-/// vezes para convergir o offset (cobre virada de horário de verão).
+/// Converte hora de parede (Y-M-D H:M no fuso) para o instante UTC com
+/// semântica explícita para transições de horário de verão:
+/// - hora normal → instante único;
+/// - OVERLAP (hora que repete no outono) → a PRIMEIRA ocorrência (instante mais
+///   cedo); a segunda repetição não agenda nada;
+/// - GAP (hora inexistente na primavera) → desloca para frente pelo buraco,
+///   ou seja, o instante logo depois do fim do gap (ex.: 02:30 EST vira
+///   03:30 EDT).
+/// Determinístico: sonda os offsets dos dois lados (±24h) e no próprio dia em
+/// vez de iterar (iteração oscila dentro do gap).
 function zonedWallTimeToUtc(
   year: number,
   month: number,
@@ -300,14 +309,30 @@ function zonedWallTimeToUtc(
   timeZone: string,
 ): Date {
   const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
-  let candidate = wallAsUtc;
-  for (let i = 0; i < 3; i++) {
-    const offset = timeZoneOffsetMs(timeZone, new Date(candidate));
-    const next = wallAsUtc - offset;
-    if (next === candidate) break;
-    candidate = next;
+  const offsets = new Set<number>();
+  for (const deltaHours of [-24, 0, 24]) {
+    offsets.add(timeZoneOffsetMs(timeZone, new Date(wallAsUtc + deltaHours * 3_600_000)));
   }
-  return new Date(candidate);
+  const candidates = [...offsets].map((offset) => wallAsUtc - offset);
+
+  // Hora existe (1 ou 2 candidatos): em overlap escolhe o mais cedo.
+  const valid = candidates.filter((instant) => {
+    const p = localParts(new Date(instant), timeZone);
+    return (
+      p.year === year &&
+      p.month === month &&
+      p.day === day &&
+      p.hour === hour &&
+      p.minute === minute
+    );
+  });
+  if (valid.length > 0) {
+    return new Date(Math.min(...valid));
+  }
+
+  // Gap: nenhum candidato bate a hora de parede. O maior instante usa o offset
+  // ANTES do salto — projeta a hora para frente do buraco (02:30 EST → 03:30 EDT).
+  return new Date(Math.max(...candidates));
 }
 
 /// Próxima ocorrência de HH:MM no fuso da rotina, estritamente depois de `now`.

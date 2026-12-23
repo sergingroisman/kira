@@ -81,8 +81,11 @@ function buildFeedStatus(ctx: ServerContext, now: Date): FeedStatusPayload | nul
     feedConfig = loadFeedConfig(ctx.stateDir);
   } catch (cause) {
     if (cause instanceof ConfigParseError) {
-      // config malformada: o feed continua de pé; sem status real, null honesto.
-      // O erro acionável do parser mora em config.ts para quem chama direto.
+      // config malformada: mantém status null no contrato, mas o stderr leva a
+      // causa acionável (message + remediation) — "—" mudo mentiria a origem.
+      console.error(
+        `kira: feed status indisponível — ${cause.message} ${cause.remediation}`,
+      );
       return null;
     }
     throw cause;
