@@ -134,29 +134,60 @@ type FeedContentProps = {
 function FeedContent({ data }: FeedContentProps) {
   const entries = data.entries
 
-  // Calcula footerFact e footerVerb para cada entry (fato derivado, não hardcoded)
+  // Calcula footerFact dos dados (fatos calculados, nunca hardcoded — regra Hermes)
   const getFooterFact = (entry: FeedEntry): string => {
     switch (entry.kind) {
       case 'findings':
-        // Mock: 8 achados críticos em 42 pacotes
-        return '8 críticos de 42'
+        // Fato calculado: critical/total do corpo
+        if (entry.findings) {
+          return `${entry.findings.critical} críticos de ${entry.findings.total}`
+        }
+        return ''
       case 'answer':
-        // Mock: 3 fontes · 8,4 mil tokens
-        return `${entry.sources.length} fontes · 8,4 mil tokens`
+        // Fato calculado: sources.length + tokens_used
+        if (entry.answer) {
+          const tokensK = Math.round(entry.answer.tokens_used / 100) / 10
+          return `${entry.sources.length} fontes · ${tokensK}k tokens`
+        }
+        return ''
       case 'correction':
-        return '3 opções'
+        // Fato calculado: options.length
+        if (entry.correction) {
+          return `${entry.correction.options.length} opções`
+        }
+        return ''
       case 'approval':
+        // Copy fixa de estado (não é fato calculado — é rótulo)
         return 'exige humano'
       case 'draft':
-        return '3 arquivos · 56 linhas'
+        // Fato calculado: files.length + soma additions+deletions
+        if (entry.draft) {
+          const totalLines = entry.draft.files.reduce(
+            (sum, f) => sum + f.additions + f.deletions,
+            0,
+          )
+          return `${entry.draft.files.length} arquivos · ${totalLines} linhas`
+        }
+        return ''
       case 'goal':
-        return '7 de 11'
+        // Fato calculado: progress.done/total
+        if (entry.goal) {
+          return `${entry.goal.progress.done} de ${entry.goal.progress.total}`
+        }
+        return ''
       case 'staging':
-        return '2 páginas'
+        // Fato calculado: pages.length
+        if (entry.staging) {
+          return `${entry.staging.pages.length} páginas`
+        }
+        return ''
       case 'source':
-        return entry.sources.length > 0 && entry.sources[0].og_image
-          ? '1 fonte · 1 link'
-          : '1 fonte · sem capa na origem'
+        // Fato calculado: sources.length + presença de og_image
+        if (entry.sources.length > 0) {
+          const hasOg = entry.sources[0].og_image !== null
+          return `1 fonte · ${hasOg ? '1 link' : 'sem capa na origem'}`
+        }
+        return ''
       default:
         return ''
     }

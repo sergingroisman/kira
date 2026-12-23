@@ -79,6 +79,7 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T14:46:00Z',
       sources: [],
+      findings: { critical: 8, total: 42 },
     },
     // 4. Correção (com rádio + sugerido)
     {
@@ -90,6 +91,13 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_approval',
       awaiting_since: '2026-12-23T14:39:00Z',
       sources: [],
+      correction: {
+        options: [
+          { text: 'Renovar o token antes do retry', suggested: true },
+          { text: 'Aumentar o backoff para 3 tentativas' },
+          { text: 'Não alterar agora, só registrar no wiki' },
+        ],
+      },
     },
     // 5. Resposta (com selo "gerada")
     {
@@ -105,6 +113,7 @@ export const mockFeed: FeedPayload = {
         { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
         { url: 'Refactoring · pág. 214', title: 'Refactoring · pág. 214', og_image: null },
       ],
+      answer: { tokens_used: 8400 },
     },
     // 6. Rascunho (com diff stats)
     {
@@ -116,6 +125,13 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_review',
       awaiting_since: '2026-12-23T14:22:00Z',
       sources: [],
+      draft: {
+        files: [
+          { path: 'src/ado/client.rs', additions: 12, deletions: 4 },
+          { path: 'src/ado/retry.rs', additions: 6, deletions: 0 },
+          { path: 'tests/ado_timeout.rs', additions: 38, deletions: 2 },
+        ],
+      },
     },
     // 7. Meta (com barras de progresso)
     {
@@ -127,6 +143,7 @@ export const mockFeed: FeedPayload = {
       state: 'ok',
       awaiting_since: null,
       sources: [],
+      goal: { progress: { done: 7, total: 11 } },
     },
     // 8. Staging (com selo "staging" + promover)
     {
@@ -138,6 +155,7 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T13:53:00Z',
       sources: [],
+      staging: { pages: [{ path: 'bugs/ado-timeout.md' }, { path: 'padroes.md' }] },
     },
     // 9. Escrita (comando + efeitos)
     {

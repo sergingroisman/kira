@@ -48,6 +48,41 @@ export type Source = {
   og_image: string | null
 }
 
+/** Dados estruturados por kind — usados para calcular fatos no rodapé.
+ * Cada kind preenche o que faz sentido; campos ausentes = fato usa fallback.
+ */
+export type FindingsData = {
+  critical: number
+  total: number
+}
+
+export type CorrectionData = {
+  options: Array<{ text: string; suggested?: boolean }>
+}
+
+export type DraftData = {
+  files: Array<{
+    path: string
+    additions: number
+    deletions: number
+  }>
+}
+
+export type GoalData = {
+  progress: {
+    done: number
+    total: number
+  }
+}
+
+export type StagingData = {
+  pages: Array<{ path: string }>
+}
+
+export type AnswerData = {
+  tokens_used: number
+}
+
 export type FeedEntry = {
   id: string
   kind: FeedKind
@@ -61,6 +96,13 @@ export type FeedEntry = {
   awaiting_since: string | null
   /** fontes ancoradas (novo — "2 fontes · 1 link") */
   sources: Source[]
+  /** Dados estruturados por kind — fatos do rodapé derivam daqui */
+  findings?: FindingsData
+  correction?: CorrectionData
+  draft?: DraftData
+  goal?: GoalData
+  staging?: StagingData
+  answer?: AnswerData
 }
 
 export type ItemDetail = {
