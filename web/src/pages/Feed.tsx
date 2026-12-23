@@ -138,51 +138,73 @@ function FeedContent({ data }: FeedContentProps) {
   const getFooterFact = (entry: FeedEntry): string => {
     switch (entry.kind) {
       case 'findings':
+        // P5: "N outros achados no arquivo" = total − itens mostrados
         if (entry.findings) {
-          return `${entry.findings.critical} críticos de ${entry.findings.total}`
+          const mostrados = entry.findings.items?.length ?? 0
+          const outros = entry.findings.total - mostrados
+          if (outros > 0) {
+            return `${outros} outro${outros !== 1 ? 's' : ''} achado${outros !== 1 ? 's' : ''} no arquivo`
+          }
         }
         return '—'
       case 'answer':
         if (entry.answer) {
-          const tokensK = new Intl.NumberFormat('pt-BR', {
+          // P1: Intl compact com 'long' produz "8,4 mil" (não "8,4")
+          const tokensFormatted = new Intl.NumberFormat('pt-BR', {
             notation: 'compact',
-            maximumFractionDigits: 1,
-          }).format(entry.answer.tokens_used / 1000)
-          return `${entry.sources.length} fonte${entry.sources.length !== 1 ? 's' : ''} · ${tokensK} tokens`
+            compactDisplay: 'long',
+          }).format(entry.answer.tokens_used)
+          return `${entry.sources.length} fonte${entry.sources.length !== 1 ? 's' : ''} · ${tokensFormatted} tokens`
         }
         return '—'
       case 'correction':
+        // P3: plural correto "opção" → "opções" (sem O duplo)
         if (entry.correction) {
-          return `${entry.correction.options.length} opção${entry.correction.options.length !== 1 ? 'ões' : 'ão'}`
+          const n = entry.correction.options.length
+          return n === 1 ? '1 opção' : `${n} opções`
         }
         return '—'
       case 'approval':
-        return 'exige humano'
+        // P4: copy fixa é rótulo de estado, não fato — retorna "—"
+        return '—'
       case 'draft':
+        // P6: soma só adições (56 = 12+6+38, não 62)
         if (entry.draft) {
-          const totalLines = entry.draft.files.reduce(
-            (sum, f) => sum + f.additions + f.deletions,
+          const totalAdditions = entry.draft.files.reduce(
+            (sum, f) => sum + f.additions,
             0,
           )
-          return `${entry.draft.files.length} arquivo${entry.draft.files.length !== 1 ? 's' : ''} · ${totalLines} linha${totalLines !== 1 ? 's' : ''}`
+          return `${entry.draft.files.length} arquivo${entry.draft.files.length !== 1 ? 's' : ''} · ${totalAdditions} linha${totalAdditions !== 1 ? 's' : ''}`
         }
         return '—'
       case 'goal':
+        // P2: prazo em UTC + derivar "no prazo"
         if (entry.goal) {
           const { done, total } = entry.goal.progress
-          const prazo = entry.goal.deadline ? ` · ${new Date(entry.goal.deadline).toLocaleDateString('pt-BR')}` : ''
+          let prazo = ''
+          if (entry.goal.deadline) {
+            const dataUTC = new Date(entry.goal.deadline)
+            const dataFormatada = dataUTC.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+            const hoje = new Date()
+            const noPrazo = dataUTC.getTime() >= hoje.getTime()
+            prazo = ` · ${dataFormatada}${noPrazo ? ' · no prazo' : ''}`
+          }
           return `${done} de ${total}${prazo}`
         }
         return '—'
       case 'staging':
-        if (entry.staging) {
-          return `${entry.staging.pages.length} página${entry.staging.pages.length !== 1 ? 's' : ''}`
+        // P7: staging mostra path ("padroes.md também em staging")
+        if (entry.staging && entry.staging.pages.length > 0) {
+          const paths = entry.staging.pages.map(p => p.path).join(', ')
+          return `${entry.staging.pages.length} página${entry.staging.pages.length !== 1 ? 's' : ''} · ${paths}`
         }
         return '—'
       case 'source':
+        // P8: sources.length dinâmico (não "1 fonte" literal)
         if (entry.sources.length > 0) {
           const hasOg = entry.sources[0].og_image !== null
-          return `1 fonte · ${hasOg ? '1 link' : 'sem capa na origem'}`
+          const n = entry.sources.length
+          return `${n} fonte${n !== 1 ? 's' : ''} · ${hasOg ? '1 link' : 'sem capa na origem'}`
         }
         return '—'
       default:

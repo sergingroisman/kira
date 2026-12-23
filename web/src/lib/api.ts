@@ -46,6 +46,9 @@ export type Source = {
   url: string
   title: string
   og_image: string | null
+  /** classificação da fonte: repositório · wiki · livro · blog · etc.
+   * P9: evita sniffing por substring (https:// → "repositório") */
+  type?: 'repository' | 'wiki' | 'book' | 'blog' | 'docs'
 }
 
 /** Dados estruturados por kind — usados para calcular fatos no rodapé.

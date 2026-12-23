@@ -166,7 +166,7 @@ function BodyAnswer({ entry }: { entry: FeedEntry }) {
             <li key={idx} className={styles.sourceItem}>
               <span className={styles.sourceTitle}>{source.title}</span>
               <span className={styles.sourceMeta}>
-                {source.url.includes(':') ? 'repositório' : source.url.includes('pág') ? 'livro' : 'wiki'}
+                {source.type ?? 'wiki'}
               </span>
             </li>
           ))}

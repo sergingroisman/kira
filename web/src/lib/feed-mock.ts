@@ -49,6 +49,7 @@ export const mockFeed: FeedPayload = {
           url: 'https://learn.microsoft.com/azure/devops',
           title: 'REST 7.2 — Work Items',
           og_image: 'https://learn.microsoft.com/og-image.png',
+          type: 'docs',
         },
       ],
     },
@@ -66,15 +67,17 @@ export const mockFeed: FeedPayload = {
           url: 'https://ollama.com/blog/v0.17.1',
           title: 'Ollama v0.17.1',
           og_image: null, // SEM CAPA — prova da queda
+          type: 'blog',
         },
       ],
     },
     // 3. Achados (com conversa inline PromptField)
+    // P10: título é rótulo (sem número), número vai na evidência
     {
       id: 'findings-1',
       kind: 'findings',
-      title: '8 achados críticos em 42 pacotes',
-      detail: '.kira/findings.json · dotnet · 3 transitivos',
+      title: 'Achados críticos em pacotes',
+      detail: '.kira/findings.json · dotnet · 8 de 42 críticos · 3 transitivos',
       time: '3 h',
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T14:46:00Z',
@@ -112,14 +115,14 @@ export const mockFeed: FeedPayload = {
       id: 'answer-1',
       kind: 'answer',
       title: 'Causa do 4821, com 3 fontes',
-      detail: 'qwen3.5:4b · 8,4 mil tokens · chamada 3 de 50',
+      detail: 'qwen3.5:4b · chamada 3 de 50',
       time: '2 min',
       state: 'ok',
       awaiting_since: null,
       sources: [
-        { url: 'src/ado/client.rs:118', title: 'client.rs:118', og_image: null },
-        { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
-        { url: 'Refactoring · pág. 214', title: 'Refactoring · pág. 214', og_image: null },
+        { url: 'src/ado/client.rs:118', title: 'client.rs:118', og_image: null, type: 'repository' },
+        { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null, type: 'wiki' },
+        { url: 'Refactoring · pág. 214', title: 'Refactoring · pág. 214', og_image: null, type: 'book' },
       ],
       answer: {
         tokens_used: 8400,
@@ -149,8 +152,8 @@ export const mockFeed: FeedPayload = {
     {
       id: 'goal-1',
       kind: 'goal',
-      title: 'Meta "zerar críticos" em 7 de 11',
-      detail: 'fecha em 29/12 · no prazo',
+      title: 'Meta "zerar críticos"',
+      detail: 'fecha em 29/12',
       time: '2 h',
       state: 'ok',
       awaiting_since: null,
@@ -161,10 +164,11 @@ export const mockFeed: FeedPayload = {
       },
     },
     // 8. Staging (com selo "staging" + promover)
+    // P10: título sem número, fato mostra paths
     {
       id: 'staging-1',
       kind: 'staging',
-      title: '2 páginas novas em staging de wiki',
+      title: 'Páginas novas em staging de wiki',
       detail: '.kira/wiki-staging/ · promoção é humana',
       time: '1 h',
       state: 'awaiting_human',
