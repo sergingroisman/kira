@@ -6,7 +6,9 @@ description = "KIRA v3 — o patinho de borracha vivo do projeto (sustentação 
 
 # 3 dependências do bin (regra da persona §2: cada uma economiza 100+ linhas;
 # clap parse de CLI + derive, serde serialização, serde_json JSON).
-# Versões LOCKADAS (persona §8: versão lockada = confiança imediata).
+# Versões LOCKADAS no Cargo.lock da raiz (persona §8) — os números abaixo são os
+# que o lock RESOLVE hoje: clap 4.6.10, serde 1.0.230, serde_json 1.0.157.
+# (Os carets admitem minor bump; o lock é a verdade, este comentário o espelha.)
 [dependencies]
 clap = { version = "4.5.23", features = ["derive"] }
 serde = { version = "1.0.216", features = ["derive"] }

@@ -1,11 +1,11 @@
-//! Report.json writing — Muse contract (sandbox request/report).
-//! stdout is log, never contract (scar: v1 PR #136 — stdout parsing broke).
+//! Gravação do report.json — contrato do Muse (sandbox request/report).
+//! stdout é log, nunca contrato (cicatriz: PR #136 do v1 — parse de stdout quebrou).
 
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
 
-// ---------- Contract types ----------
+// ---------- Tipos do contrato v3 ----------
 
 #[derive(Serialize, PartialEq, Eq, Clone, Debug)]
 pub enum Status {
@@ -37,40 +37,45 @@ pub struct Report {
     pub status: Status,
     pub findings: Vec<Finding>,
     pub summary: Summary,
-    /// Some ONLY on status::Error — always actionable (persona §3).
+    /// Some SÓ em status::Error — sempre acionável (persona §3).
     pub remediation: Option<String>,
 }
 
-// ---------- Atomic writing ----------
+// ---------- Gravação atômica ----------
 
-/// Writes report.json atomically: writes to `<path>.tmp` then renames.
+/// Escreve o report.json de forma atômica: escreve em `<path>.tmp` e renomeia.
 ///
-/// Why: Muse contract = report ALWAYS exists; a PARTIAL report on disk is worse
-/// than none — the server reading halfway would make decisions with truncated data.
-/// (AGENTS §Law 3: spawn by files, never stdout as contract.)
+/// Por quê: contrato do Muse = o report SEMPRE existe; um report PARCIAL no disco
+/// é pior que nenhum — o server que ler pela metade tomaria decisão com dado
+/// truncado. (AGENTS §Lei 3: spawn por arquivos, nunca stdout como contrato.)
 pub fn write(report_path: &Path, report: &Report) -> Result<(), std::io::Error> {
-    // Deterministic serialization: BTreeMap guarantees stable key order.
-    // Finding ordering by (path, line) is triage.rs's responsibility
-    // (Law #2 — byte-a-byte determinism).
+    // Serialização determinística: BTreeMap garante ordem estável das chaves.
+    // A ordenação dos findings por (path, line) é responsabilidade do triage.rs
+    // (Lei nº 2 — determinismo byte a byte).
     let json = serde_json::to_string_pretty(report)
         .map_err(|e| std::io::Error::other(e))?;
-    // JSON always ends with newline — POSIX standard, grep-friendly.
+    // JSON sempre termina com newline — padrão POSIX, grep-friendly.
     let mut content = json;
     content.push('\n');
 
-    // Atomic writing: write tmp + rename.
+    // Gravação atômica: write tmp + rename.
+    // NOTA (limite registrado): dois processos escrevendo o MESMO report.json
+    // disputam o mesmo .tmp — hoje o spawn é 1:1 (uma rodada = um binário),
+    // então não é cenário real; se um dia for, sufixo único por pid.
     let tmp_path = report_path.with_extension("json.tmp");
     {
         let mut f = std::fs::File::create(&tmp_path)?;
         f.write_all(content.as_bytes())?;
         f.flush()?;
-        f.sync_all()?; // Flush to kernel, not just userspace — prevents truncated tmp on crash.
+        // sync_all ANTES do rename: flush empurra para o kernel, não para o disco —
+        // em queda de energia o rename poderia persistir um tmp truncado.
+        f.sync_all()?;
     }
     std::fs::rename(&tmp_path, report_path)?;
     Ok(())
 }
 
-// ---------- Error constructors ----------
+// ---------- Construtores ----------
 
 impl Report {
     pub fn ok(generation: u64, findings: Vec<Finding>) -> Self {
@@ -90,7 +95,7 @@ impl Report {
         }
     }
 
-    /// Error report — status "error" + actionable remediation.
+    /// Report de erro — status "error" + remediation acionável.
     pub fn error(generation: u64, remediation: String) -> Self {
         Self {
             generation,
@@ -113,6 +118,7 @@ mod tests {
 
     #[test]
     fn write_is_atomic_and_deterministic() {
+        // tmp com pid: dois `cargo test` concorrentes não disputam o mesmo dir.
         let dir = std::env::temp_dir().join(format!("kira-test-write-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let path = dir.join("report-test.json");
@@ -139,7 +145,7 @@ mod tests {
 
         write(&path, &report).unwrap();
         let written = fs::read_to_string(&path).unwrap();
-        // 2 runs byte-a-byte — determinism.
+        // 2 rodadas byte a byte — determinismo.
         let written2 = {
             let tmp = dir.join("report-test-2.json");
             write(&tmp, &report).unwrap();

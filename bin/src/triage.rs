@@ -1,16 +1,18 @@
-//! The deterministic judge of R0b.
+//! O juiz determinístico da R0b1.
 //!
-//! Rule (the Case invariant in code): extract evidence anchors from the item text —
-//! `path/file.ext` and `path:line` patterns — and emit one finding per anchor.
-//! The case only exists with evidence because the binary only reports evidence.
-//! The LLM (future) only interprets what the judge already pointed out: evidence before delegating.
+//! Regra (a invariante do Caso em código): extrair do texto do item as âncoras de
+//! evidência — padrões `caminho/arquivo.ext` e `caminho:linha` — e emitir um finding
+//! por âncora. O caso só nasce com evidência porque o binário só sabe reportar
+//! evidência. O LLM (futuro) só interpreta o que o juiz já apontou: evidência antes
+//! de delegar.
 //!
-//! CONTRACT NOTE (owner request 22/12): `item.fields.System.*` fields arrive with
-//! ADO shape, but this binary treats them as GENERIC STRINGS — zero ADO dependency.
-//! The shape is from the REQUEST (v3 contract), not from ADO.
+//! NOTA DE CONTRATO (pedido do dono em 22/12): os campos `item.fields.System.*`
+//! chegam com shape ADO, mas este binário os trata como STRING GENÉRICA — zero
+//! dependência de ADO aqui. O shape é do REQUEST (contrato v3), não do ADO.
 //!
-//! AGENTS §Law 2: findings WITHOUT timestamp and WITHOUT anything machine-dependent;
-//! repo snapshot is input (gate M1 — proved by tests/golden.rs of R0b1, not the probe).
+//! AGENTS §Lei 2: findings sem timestamp, sem relógio, sem aleatoriedade; repo
+//! snapshot é entrada (gate M1 — provado pelo tests/golden.rs da R0b1, contra o
+//! repo-fake controlado).
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -18,13 +20,13 @@ use std::path::{Path, PathBuf};
 
 use crate::report::{Finding, Report};
 
-// ---------- Request types (v3 contract) ----------
+// ---------- Tipos do request (contrato v3) ----------
 
 #[derive(Deserialize)]
 pub struct Request {
     pub generation: u64,
     pub item: Item,
-    /// OPTIONAL (F1): project root path. Absent → cwd.
+    /// OPCIONAL (F1): caminho da raiz do projeto. Ausente → cwd.
     #[serde(default)]
     pub repo_root: Option<String>,
 }
@@ -32,38 +34,45 @@ pub struct Request {
 #[derive(Deserialize)]
 pub struct Item {
     pub id: i64,
-    /// Generic — the binary doesn't know ADO; typing would leak dependency (Law #6).
+    /// Genérico — o binário não conhece ADO; tipar seria vazar dependência (Lei nº 6).
     pub fields: serde_json::Value,
 }
 
-// ---------- Tagged errors with remediation ----------
+// ---------- Erros tagados com remediation ----------
 
-/// Every error becomes `report.status:"error" + remediation` actionable (persona §3).
-/// Never unwrap, never expect, never panic at runtime (AGENTS §Code 3).
+/// Todo erro vira `report.status:"error" + remediation` acionável (persona §3).
+/// Nunca unwrap, nunca expect, nunca panic em runtime (AGENTS §Código 3).
 #[derive(Debug)]
 pub enum TriageError {
-    /// Input file doesn't exist.
+    /// Arquivo de entrada não existe (io::ErrorKind::NotFound).
     RequestMissing(PathBuf),
-    /// Invalid JSON or missing required field.
+    /// Arquivo existe mas não pôde ser LIDO (permissão, lock, encoding).
+    RequestUnreadable { path: PathBuf, reason: String },
+    /// JSON inválido ou campo obrigatório ausente.
     RequestMalformed(String),
-    /// Disk full / no permission to write report.
+    /// Disco cheio / sem permissão para gravar o report.
     ReportUnwritable { path: PathBuf, reason: String },
 }
 
 impl TriageError {
-    /// Actionable message — says what to do (persona §3: actionable error, never raw body).
+    /// Mensagem acionável — diz o que fazer (persona §3: erro acionável, nunca body cru).
     pub fn remediation(&self) -> String {
         match self {
             TriageError::RequestMissing(p) => format!(
-                "the input file doesn't exist: {}. check the path and run the command again.",
+                "o arquivo de entrada não existe: {}. verifique o caminho e rode o comando de novo.",
                 p.display()
             ),
-            TriageError::RequestMalformed(reason) => format!(
-                "the request.json is malformed: {}. fix the JSON and run again.",
+            TriageError::RequestUnreadable { path, reason } => format!(
+                "não foi possível ler o arquivo de entrada: {} ({}). verifique permissões e se o arquivo não está aberto/travado.",
+                path.display(),
                 reason
             ),
+            TriageError::RequestMalformed(motivo) => format!(
+                "o request.json está malformado: {}. corrija o JSON e rode de novo.",
+                motivo
+            ),
             TriageError::ReportUnwritable { path, reason } => format!(
-                "couldn't write report to {}: {}. check permissions and disk space.",
+                "não foi possível gravar o report em {}: {}. verifique permissões e espaço em disco.",
                 path.display(),
                 reason
             ),
@@ -74,53 +83,67 @@ impl TriageError {
 impl std::fmt::Display for TriageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TriageError::RequestMissing(p) => write!(f, "request doesn't exist: {}", p.display()),
-            TriageError::RequestMalformed(r) => write!(f, "request malformed: {}", r),
+            TriageError::RequestMissing(p) => write!(f, "request não existe: {}", p.display()),
+            TriageError::RequestUnreadable { path, reason } => {
+                write!(f, "request ilegível: {} ({})", path.display(), reason)
+            }
+            TriageError::RequestMalformed(m) => write!(f, "request malformado: {}", m),
             TriageError::ReportUnwritable { path, reason } => {
-                write!(f, "report unwritable at {}: {}", path.display(), reason)
+                write!(f, "report não gravável em {}: {}", path.display(), reason)
             }
         }
     }
 }
 
-// ---------- Main entry ----------
+// ---------- Entrada principal ----------
 
-/// Judge: reads request, extracts anchors, validates existence, writes report.
-/// ALWAYS writes report (ok or error) — Muse contract.
+/// Juiz: lê o request, extrai âncoras, valida existência, escreve o report.
+/// SEMPRE grava o report (ok ou error) — contrato do Muse.
 pub fn run(request_path: &Path, report_path: &Path) -> Result<Summary, TriageError> {
-    // 1. Read request.json (serde) — malformed => TriageError with remediation.
-    let content = std::fs::read_to_string(request_path)
-        .map_err(|_| TriageError::RequestMissing(request_path.to_path_buf()))?;
+    // 1. Ler request.json (serde). NotFound => RequestMissing; OUTRO motivo de IO
+    //    (permissão, lock) => RequestUnreadable — remediation diferente para cada um
+    //    (fechamento da auditoria do judge: "arquivo não existe" não pode mentir
+    //    sobre "permissão negada").
+    let content = std::fs::read_to_string(request_path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            TriageError::RequestMissing(request_path.to_path_buf())
+        } else {
+            TriageError::RequestUnreadable {
+                path: request_path.to_path_buf(),
+                reason: e.to_string(),
+            }
+        }
+    })?;
     let request: Request =
         serde_json::from_str(&content).map_err(|e| TriageError::RequestMalformed(e.to_string()))?;
 
-    // 2. Repo root: explicit in request OR cwd.
+    // 2. Repo root: explícito no request OU cwd.
     let repo_root = request
         .repo_root
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
 
-    // 3. Extract text from item fields (values as string — generic, not ADO).
+    // 3. Extrair texto dos campos do item (valores como string — genérico, não ADO).
     let text = extract_text(&request.item.fields);
 
-    // 4. Extract anchors (grammar without regex crate — Law #6).
+    // 4. Extrair âncoras (gramática sem regex crate — Lei nº 6).
     let mut raw_anchors = extract_anchors(&text);
 
-    // 5. Normalization (phase 1 — explicit repo_root, no multi-stack heuristic).
+    // 5. Normalização (fase 1 — explicit repo_root, sem heurística multi-stack).
     for anchor in &mut raw_anchors {
         anchor.path = normalize_path(&anchor.path, &repo_root);
     }
 
-    // 6. Dedupe by (path, line) — same anchor twice = 1 finding.
+    // 6. Dedupe por (path, line) — mesma âncora duas vezes = 1 finding.
     raw_anchors = dedupe(raw_anchors);
 
-    // 7. Sort by (path, line) — Law #2 (extraction order ≠ final order).
+    // 7. Ordenar por (path, line) — Lei nº 2 (ordem de extração ≠ ordem final).
     raw_anchors.sort_by(|a, b| {
         let pc = a.path.cmp(&b.path);
         if pc != std::cmp::Ordering::Equal {
             return pc;
         }
-        // None (no line) comes AFTER Some — so "src/mod.rs" comes after "src/mod.rs:5".
+        // None (sem linha) vem DEPOIS de Some — assim "src/mod.rs" fica após "src/mod.rs:5".
         match (&a.line, &b.line) {
             (None, None) => std::cmp::Ordering::Equal,
             (None, Some(_)) => std::cmp::Ordering::Greater,
@@ -129,7 +152,7 @@ pub fn run(request_path: &Path, report_path: &Path) -> Result<Summary, TriageErr
         }
     });
 
-    // 8. Validate existence on disk (relative to repo_root) + build findings.
+    // 8. Validar existência no disco (relativo a repo_root) + montar findings.
     let findings: Vec<Finding> = raw_anchors
         .into_iter()
         .map(|a| {
@@ -168,14 +191,16 @@ pub struct Summary {
     pub not_found: usize,
 }
 
-// ---------- Text extraction (generic, not ADO) ----------
+// ---------- Extração de texto (genérica, não ADO) ----------
 
-/// Concatenates all string values from item.fields, in stable key order.
+/// Concatena todos os valores string do item.fields, em ordem estável de chave.
+/// Limitação registrada: objetos ANINHADOS em fields são ignorados (só string,
+/// number, bool e array no topo). Se um dia o request aninhar, isto vira
+/// recursão consciente — com ADR, não em silêncio.
 fn extract_text(fields: &serde_json::Value) -> String {
     let mut out = String::new();
     if let serde_json::Value::Object(map) = fields {
-        // BTreeMap guarantees stable key order — determinism.
-        // We use sorted iter to guarantee same order always.
+        // Chaves ordenadas garantem a mesma ordem sempre — determinismo (Lei nº 2).
         let mut keys: Vec<&String> = map.keys().collect();
         keys.sort();
         for key in keys {
@@ -204,26 +229,27 @@ fn value_to_string(v: &serde_json::Value) -> Option<String> {
     }
 }
 
-// ---------- Anchor grammar (no regex crate, Law #6) ----------
+// ---------- Gramática da âncora (sem regex crate, Lei nº 6) ----------
 
 #[derive(Debug)]
 struct Anchor {
     path: String,
     line: Option<u32>,
-    text: String, // exact anchor matched in text (preserves original form)
+    text: String, // âncora exata casada no texto (preserva a forma original)
 }
 
-/// Punctuation that appears at the ENDS of a token but isn't a line separator.
-/// The INTERNAL ':' survives — it's the line separator.
+/// Pontuação que aparece nas PONTAS de um token mas não é separador de linha.
+/// O ':' INTERNO sobrevive — é o separador de linha.
 const END_PUNCT: [char; 7] = ['.', ',', ';', '(', ')', '<', '>'];
 
 fn extract_anchors(text: &str) -> Vec<Anchor> {
     let mut raw: Vec<Anchor> = Vec::new();
     let mut seen: BTreeMap<(String, Option<u32>), String> = BTreeMap::new();
 
-    // Step 0: removes HTML tags glued to tokens — no regex.
-    // Punctuation trim doesn't solve `</div>` glued at end because trim_matches
-    // stops at first non-PUNCT char (`v` in `</div>`).
+    // Passo 0: remove tags HTML coladas nos tokens — sem regex.
+    // O trim de pontuação não resolve `</div>` colado no fim porque trim_matches
+    // para no primeiro char que não está em END_PUNCT (o `v` de `</div>`) — por
+    // isso a substituição explícita, e não um trim mais agressivo.
     let cleaned = text
         .replace("</div>", " ")
         .replace("<div>", " ")
@@ -231,73 +257,73 @@ fn extract_anchors(text: &str) -> Vec<Anchor> {
         .replace("<br/>", " ");
 
     for token_raw in cleaned.split_whitespace() {
-        // Step 1: trim punctuation from ends.
+        // Passo 1: aparar pontuação das pontas.
         let token = token_raw.trim_matches(|c| END_PUNCT.contains(&c) || c == '"' || c == '\'');
 
-        // Step 2: discard tokens starting with '<' (HTML tags that survived).
+        // Passo 2: descartar tokens que começam com '<' (tags que sobreviveram ao passo 0).
         if token.starts_with('<') {
             continue;
         }
 
-        // Step 3: discard URLs (http:// or https://, case-insensitive).
+        // Passo 3: descartar URLs — case-insensitive DE PROPÓSITO (HTTPS:// existe;
+        // o comportamento não pode depender do acaso de uma segunda barreira).
         let lower = token.to_lowercase();
         if lower.starts_with("http://") || lower.starts_with("https://") {
             continue;
         }
 
-        // Step 4: discard tokens without '/' (filters "diagnostico:" etc).
+        // Passo 4: descartar tokens sem '/' (filtra "diagnostico:", "C:" solto, etc).
         if !token.contains('/') {
             continue;
         }
 
-        // Step 5: separate path from line.
-        // Handle Windows drive letters: C:/path or C:\path
-        // These have format X:/ or X:\ where X is a letter.
-        let (path_part, line_part) = if token.len() >= 3 
-            && token.as_bytes()[1] == b':' 
+        // Passo 5: separar path de linha.
+        // Drive letter Windows (C:/repo/src/main.rs:5): o ':' do drive NÃO é o
+        // separador de linha — procuramos o SEGUNDO ':' para o caso com linha.
+        let (path_part, line_part) = if token.len() >= 3
+            && token.as_bytes()[1] == b':'
             && (token.as_bytes()[2] == b'/' || token.as_bytes()[2] == b'\\')
-            && token.as_bytes()[0].is_ascii_alphabetic() 
+            && token.as_bytes()[0].is_ascii_alphabetic()
         {
-            // Windows drive letter detected: C:/repo/src/main.rs:5
-            // Find the SECOND ':' which separates path from line
-            let first_colon = 1; // position of drive letter colon
-            if let Some(second_colon) = token[first_colon+1..].find(':') {
-                let actual_colon_pos = first_colon + 1 + second_colon;
-                (&token[..actual_colon_pos], Some(&token[actual_colon_pos+1..]))
+            if let Some(second_colon) = token[2..].find(':') {
+                let pos = 2 + second_colon;
+                (&token[..pos], Some(&token[pos + 1..]))
             } else {
-                // No line number, just drive path
+                // Drive path sem linha: a âncora inteira é o path.
                 (token, None)
             }
         } else {
-            // Regular path: split on first ':'
+            // Path regular: split no primeiro ':'.
             match token.split_once(':') {
                 Some((left, right)) => (left, Some(right)),
                 None => (token, None),
             }
         };
 
+        // Guard da esquerda: o path precisa de '/' — filtra labels tipo
+        // "e:src/main.rs:3", cuja esquerda ("e") viraria finding lixo.
+        // SEM check de extensão aqui: Makefile/Dockerfile são âncoras reais;
+        // evidência fantasma já é guardada pelo exists:false no disco.
+        if !path_part.contains('/') {
+            continue;
+        }
+
         if let Some(line_str) = line_part {
-            // Has line number
             if let Ok(line) = line_str.parse::<u32>() {
-                let anchors = to_anchor(path_part, Some(line), token);
-                for a in anchors {
-                    seen.entry((a.path.clone(), a.line)).or_insert(a.text);
-                }
+                let anchor = to_anchor(path_part, Some(line), token);
+                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
             } else {
-                // ':' at right end but no number => treat as pure path.
-                let anchors = to_anchor(path_part, None, token);
-                for a in anchors {
-                    seen.entry((a.path.clone(), a.line)).or_insert(a.text);
-                }
+                // ':' na ponta direita sem número => trata como path puro.
+                let anchor = to_anchor(path_part, None, token);
+                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
             }
         } else {
-            // No ':' — can be pure path like "src/store/mod.rs".
-            // Needs last segment to have '.' (the extension) — filters "</div>".
-            if has_extension(path_part) {
-                let anchors = to_anchor(path_part, None, token);
-                for a in anchors {
-                    seen.entry((a.path.clone(), a.line)).or_insert(a.text);
-                }
+            // Sem ':' — pode ser path puro como "src/store/mod.rs".
+            // Exige nome de arquivo no último segmento (filtra "src/" e restos de tag).
+            // SEM exigência de ponto: Makefile/Dockerfile/LICENSE são âncoras reais.
+            if has_file_name(path_part) {
+                let anchor = to_anchor(path_part, None, token);
+                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
             }
         }
     }
@@ -308,53 +334,53 @@ fn extract_anchors(text: &str) -> Vec<Anchor> {
     raw
 }
 
-/// Checks if the last segment of the token has a '.' (file extension).
-/// Filters "</div>" and "<div>" that have '/' but no real extension.
-fn has_extension(token: &str) -> bool {
-    if let Some(last) = token.rsplit('/').next() {
-        last.contains('.')
-    } else {
-        false
+/// O último segmento do token é um nome de arquivo: não vazio e não tag HTML.
+/// (Substitui has_extension: Makefile/Dockerfile sem ponto são âncoras reais —
+/// decisão da auditoria do judge; o filtro de fantasma é o exists:false.)
+fn has_file_name(token: &str) -> bool {
+    match token.rsplit('/').next() {
+        Some(last) => !last.is_empty() && !last.starts_with('<'),
+        None => false,
     }
 }
 
-fn to_anchor(path: &str, line: Option<u32>, text: &str) -> Vec<Anchor> {
-    // A token can generate a single anchor. Keeps it simple.
-    vec![Anchor {
+fn to_anchor(path: &str, line: Option<u32>, text: &str) -> Anchor {
+    // Um token gera UMA âncora. Simples de propósito.
+    Anchor {
         path: path.into(),
         line,
         text: text.into(),
-    }]
+    }
 }
 
-// ---------- Normalization (phase 1 — no multi-stack heuristic) ----------
+// ---------- Normalização (fase 1 — sem heurística multi-stack) ----------
 
-/// Normalizes path to be relative to repo_root.
+/// Normaliza o caminho para relativo ao repo_root.
+///
+/// ORDEM que o judge exigiu (a anterior era bug duplo):
+///   1. strip_prefix(repo_root) SEMPRE — é LEXICAL, não depende de is_absolute()
+///      (no Linux "C:/..." nunca é absoluto; no Windows a ordem antiga invertia);
+///   2. drive strip (C:/foo → foo) só no que sobreviveu;
+///   3. trim "./" do relativo puro.
 fn normalize_path(raw: &str, repo_root: &Path) -> String {
-    // '\' becomes '/' (Windows → POSIX) — uniform separators in contract.
+    // '\' vira '/' (Windows → POSIX) — separadores uniformes no contrato.
     let mut p = raw.replace('\\', "/");
 
-    // If absolute, try strip_prefix of repo_root.
-    if Path::new(&p).is_absolute() {
-        // Handle Windows drive letters: C:/foo/bar -> strip C:/ prefix.
-        // We look for pattern like "X:/" at start.
-        if p.len() >= 3 && p.as_bytes()[1] == b':' && p.as_bytes()[2] == b'/' {
-            // It's a Windows absolute path like C:/something.
-            // Strip the drive letter part and continue.
-            p = p[3..].to_string();
-        }
-        if let Ok(relative) = Path::new(&p).strip_prefix(repo_root) {
-            return relative.to_string_lossy().replace('\\', "/");
-        }
-        // If can't strip (different disk on Windows: D: vs C:),
-        // keep the absolute path normalized.
-        return p;
+    // 1. strip_prefix SEMPRE (lexical) — resolve "C:/repo/x" com repo_root="C:/repo"
+    //    e "/home/user/x" com repo_root="/home/user" nos dois SOs.
+    if let Ok(relative) = Path::new(&p).strip_prefix(repo_root) {
+        return relative.to_string_lossy().replace('\\', "/");
     }
 
-    // Relative: trim "./".
-    p = p.trim_start_matches("./").to_string();
+    // 2. Drive strip: o que sobrou de absoluto Windows sem match no repo_root.
+    //    NOTA: perde a distinção C: vs D: — a evidência vira candidata repo-relativa
+    //    e o exists:false marca fantasma se não existir (decisão da auditoria).
+    if p.len() >= 3 && p.as_bytes()[1] == b':' && p.as_bytes()[2] == b'/' {
+        p = p[3..].to_string();
+    }
 
-    p
+    // 3. Relativo: trim "./".
+    p.trim_start_matches("./").to_string()
 }
 
 // ---------- Dedupe ----------
@@ -379,7 +405,7 @@ mod tests {
     fn extracts_three_anchors_from_fixture_900101() {
         let text = "<div>Ao rodar o pr draft depois de gerar um triage com --file, o rascunho sai sem o diagnostico: o texto de triage nao aparece, apenas o cabecalho. Suspeita em src/main.rs:214 e src/prdraft.rs:80; store em src/store/mod.rs.</div>";
         let raw = extract_anchors(text);
-        // Sorted: (src/main.rs, Some(214)), (src/prdraft.rs, Some(80)), (src/store/mod.rs, None).
+        // Ordenadas: (src/main.rs, Some(214)), (src/prdraft.rs, Some(80)), (src/store/mod.rs, None).
         let paths: Vec<(&str, Option<u32>)> =
             raw.iter().map(|a| (a.path.as_str(), a.line)).collect();
         assert_eq!(
@@ -409,25 +435,110 @@ mod tests {
     }
 
     #[test]
+    fn discards_label_without_slash() {
+        // Regressão da auditoria: "e:src/main.rs:3" NÃO pode virar finding lixo
+        // path:"e" — a esquerda sem '/' morre.
+        let text = "erro e:src/main.rs:3 aqui";
+        let raw = extract_anchors(text);
+        assert!(raw.is_empty());
+    }
+
+    #[test]
+    fn discards_urls() {
+        let text = "veja https://github.com/foo/bar/blob/main/src/main.rs:214 e src/lib.rs:10";
+        let raw = extract_anchors(text);
+        // Só src/lib.rs:10 sobrevive — a URL inteira é descartada.
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].path, "src/lib.rs");
+    }
+
+    #[test]
+    fn discards_urls_case_insensitive() {
+        // HTTPS:// maiúsculo não pode escapar por acaso de uma segunda barreira —
+        // o filtro de URL é case-insensitive de propósito.
+        let text = "veja HTTPS://GitHub.com/foo/src/main.rs:1 e src/lib.rs:2";
+        let raw = extract_anchors(text);
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].path, "src/lib.rs");
+    }
+
+    #[test]
+    fn discards_bare_drive_letter() {
+        // "C:" solto não tem '/' — morre no passo 4.
+        let text = "rodei em C: e depois quebrei src/main.rs:1";
+        let raw = extract_anchors(text);
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].path, "src/main.rs");
+    }
+
+    #[test]
     fn normalizes_backslash_to_slash() {
         assert_eq!(normalize_path("src\\main.rs:10", Path::new("/x")), "src/main.rs:10");
     }
 
     #[test]
-    fn normalizes_absolute_with_strip_prefix() {
-        // Uses relative path because '/' isn't absolute on Windows.
-        // strip_prefix behavior already validated by real fixture (golden test runs
-        // against repo-fake with real paths).
-        let repo = Path::new(".");
+    fn normalizes_windows_drive_with_repo_root() {
+        // strip_prefix é LEXICAL: funciona nos dois SOs, é a ordem 1 da normalização.
         assert_eq!(
-            normalize_path("./src/main.rs", repo),
+            normalize_path("C:/repo/src/main.rs", Path::new("C:/repo")),
             "src/main.rs"
         );
     }
 
     #[test]
-    fn trims_relative() {
+    fn normalizes_linux_absolute() {
+        assert_eq!(
+            normalize_path("/home/user/src/main.rs", Path::new("/home/user")),
+            "src/main.rs"
+        );
+    }
+
+    #[test]
+    fn normalizes_relative() {
         assert_eq!(normalize_path("./src/main.rs", Path::new("/x")), "src/main.rs");
+    }
+
+    #[test]
+    fn strips_windows_drive_letter() {
+        // A extração PRESERVA o drive (C:/repo/src/main.rs); quem normaliza depois
+        // é normalize_path (com repo_root). Aqui só prova que o ':' do drive não
+        // enganou o split.
+        let text = "C:/repo/src/main.rs:5";
+        let raw = extract_anchors(text);
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].path, "C:/repo/src/main.rs");
+        assert_eq!(raw[0].line, Some(5));
+    }
+
+    #[test]
+    fn accepts_files_without_extension_with_line() {
+        // Makefile/Dockerfile com '/' e linha: âncoras reais (guard é exists:false).
+        let text = "problema em src/Makefile:10 e bin/Dockerfile:5";
+        let raw = extract_anchors(text);
+        assert_eq!(raw.len(), 2);
+        // Ordenação alfabética: bin vem antes de src.
+        assert_eq!(raw[0].path, "bin/Dockerfile");
+        assert_eq!(raw[0].line, Some(5));
+        assert_eq!(raw[1].path, "src/Makefile");
+        assert_eq!(raw[1].line, Some(10));
+    }
+
+    #[test]
+    fn accepts_extensionless_without_line() {
+        // Metade que faltava na auditoria: SEM linha também é âncora.
+        let text = "conserta src/Makefile e revisa bin/Dockerfile";
+        let raw = extract_anchors(text);
+        assert_eq!(raw.len(), 2);
+        assert_eq!(raw[0].path, "bin/Dockerfile");
+        assert_eq!(raw[1].path, "src/Makefile");
+    }
+
+    #[test]
+    fn rejects_trailing_slash_directory() {
+        // "src/" não é arquivo: último segmento vazio morre no has_file_name.
+        let text = "olha a pasta src/ do projeto";
+        let raw = extract_anchors(text);
+        assert!(raw.is_empty());
     }
 
     #[test]
@@ -435,44 +546,5 @@ mod tests {
         let text = "src/main.rs:1 src/main.rs:1";
         let raw = extract_anchors(text);
         assert_eq!(raw.len(), 1);
-    }
-
-    #[test]
-    fn discards_urls() {
-        let text = "veja https://github.com/foo/bar/blob/main/src/main.rs:214 e src/lib.rs:10";
-        let raw = extract_anchors(text);
-        // Only src/lib.rs:10 should remain — the whole URL is discarded.
-        assert_eq!(raw.len(), 1);
-        assert_eq!(raw[0].path, "src/lib.rs");
-    }
-
-    #[test]
-    fn strips_windows_drive_letter() {
-        // C:/repo/src/main.rs:5 - drive letter + path com linha
-        // O split_once(':') separa em "C" e "/repo/src/main.rs" - errado!
-        // Precisamos detectar drive letter ANTES do split.
-        let text = "C:/repo/src/main.rs:5";
-        let raw = extract_anchors(text);
-        // Deve extrair a âncora completa, não só "C"
-        assert_eq!(raw.len(), 1);
-        // O path deve ser normalizado depois (com repo_root)
-        assert_eq!(raw[0].path, "C:/repo/src/main.rs");
-        assert_eq!(raw[0].line, Some(5));
-    }
-
-    #[test]
-    fn accepts_files_without_extension() {
-        // Makefile, Dockerfile, LICENSE devem ser âncoras válidas.
-        let text = "problema em Makefile:10 e Dockerfile:5";
-        let raw = extract_anchors(text);
-        // Sem '/', são rejeitados. Mas "src/Makefile:10" deve funcionar.
-        let text2 = "problema em src/Makefile:10 e bin/Dockerfile:5";
-        let raw2 = extract_anchors(text2);
-        assert_eq!(raw2.len(), 2);
-        // Ordenação alfabética: bin vem antes de src
-        assert_eq!(raw2[0].path, "bin/Dockerfile");
-        assert_eq!(raw2[0].line, Some(5));
-        assert_eq!(raw2[1].path, "src/Makefile");
-        assert_eq!(raw2[1].line, Some(10));
     }
 }

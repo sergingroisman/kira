@@ -17,7 +17,7 @@ fn repo_fake_root() -> PathBuf {
 
 /// Monta um request temporário a partir do fixture estático, injetando o
 /// `repo_root` absoluto para os arquivos do repo-fake.
-fn montar_request(tmp: &Path) -> PathBuf {
+fn build_request(tmp: &Path) -> PathBuf {
     let fixture_src = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("fixtures")
@@ -37,7 +37,7 @@ fn montar_request(tmp: &Path) -> PathBuf {
 }
 
 /// Roda `kira triage` via subprocess — o mesmo binário que vai pra produção.
-fn roda_kira(request: &Path, report: &Path) -> std::process::Output {
+fn run_kira(request: &Path, report: &Path) -> std::process::Output {
     // Pega o caminho do binário compilado pelo cargo.
     let bin_path = env!("CARGO_BIN_EXE_kira");
     Command::new(bin_path)
@@ -59,20 +59,23 @@ fn roda_kira(request: &Path, report: &Path) -> std::process::Output {
 /// Determinismo: duas rodadas contra o MESMO request/repo → reports byte a byte iguais.
 /// Também compara contra o expected congelado (contrato do spawn).
 #[test]
-fn report_e_byte_a_byte_deterministico() {
-    let tmp1 = std::env::temp_dir().join("kira-golden-1");
-    let tmp2 = std::env::temp_dir().join("kira-golden-2");
+fn byte_a_byte_deterministic_report() {
+    // tmp com pid: dois `cargo test` concorrentes não disputam os mesmos dirs
+    // (fechamento da auditoria do judge — os nomes eram fixos).
+    let pid = std::process::id();
+    let tmp1 = std::env::temp_dir().join(format!("kira-golden-1-{}", pid));
+    let tmp2 = std::env::temp_dir().join(format!("kira-golden-2-{}", pid));
     let _ = fs::create_dir_all(&tmp1);
     let _ = fs::create_dir_all(&tmp2);
 
-    let request1 = montar_request(&tmp1);
-    let request2 = montar_request(&tmp2);
+    let request1 = build_request(&tmp1);
+    let request2 = build_request(&tmp2);
     let report1 = tmp1.join("report.json");
     let report2 = tmp2.join("report.json");
 
-    let out1 = roda_kira(&request1, &report1);
+    let out1 = run_kira(&request1, &report1);
     assert!(out1.status.success(), "primeira rodada deve sair 0");
-    let out2 = roda_kira(&request2, &report2);
+    let out2 = run_kira(&request2, &report2);
     assert!(out2.status.success(), "segunda rodada deve sair 0");
 
     let r1 = fs::read(&report1).unwrap();
@@ -100,8 +103,8 @@ fn report_e_byte_a_byte_deterministico() {
 
 /// Evidência fantasma: âncora que NÃO existe no repo-fake vira exists:false.
 #[test]
-fn evidencia_fantasma_vira_not_found() {
-    let tmp = std::env::temp_dir().join("kira-bogus");
+fn ghost_evidence_becomes_not_found() {
+    let tmp = std::env::temp_dir().join(format!("kira-bogus-{}", std::process::id()));
     let _ = fs::create_dir_all(&tmp);
 
     // Request com âncora que não existe no repo-fake.
@@ -120,7 +123,7 @@ fn evidencia_fantasma_vira_not_found() {
     });
     fs::write(&request_path, serde_json::to_string_pretty(&bogus).unwrap() + "\n").unwrap();
 
-    let out = roda_kira(&request_path, &report_path);
+    let out = run_kira(&request_path, &report_path);
     assert!(out.status.success());
     let report_text = fs::read_to_string(&report_path).unwrap();
     let report: serde_json::Value = serde_json::from_str(&report_text).unwrap();
@@ -138,15 +141,15 @@ fn evidencia_fantasma_vira_not_found() {
 
 /// Caminho de erro: request malformado → exit 2 + report.json com status:"error".
 #[test]
-fn request_malformado_gera_report_de_erro() {
-    let tmp = std::env::temp_dir().join("kira-malformed");
+fn malformed_request_writes_error_report() {
+    let tmp = std::env::temp_dir().join(format!("kira-malformed-{}", std::process::id()));
     let _ = fs::create_dir_all(&tmp);
 
     let request_path = tmp.join("request-malformed.json");
     let report_path = tmp.join("report-malformed.json");
     fs::write(&request_path, "{ isso nao eh json }").unwrap();
 
-    let out = roda_kira(&request_path, &report_path);
+    let out = run_kira(&request_path, &report_path);
     assert_eq!(out.status.code(), Some(2), "exit code de erro de contrato é 2");
 
     // Report sempre existe mesmo em erro — contrato do Muse.
