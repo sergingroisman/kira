@@ -63,7 +63,7 @@
 }
 
 .navActive {
-  background: #ffffff; /* ux.md §3.1: fundo branco, não --surface-tint */
+  background: var(--surface-card); /* ux.md §3.1: fundo branco */
   color: var(--fg-default);
   font-weight: 600; /* ux.md §3.1: 600, não 500 */
   border: 1px solid var(--border-hairline); /* ux.md §3.1: contorno 1px */

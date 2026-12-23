@@ -30,9 +30,8 @@
 }
 
 .rail {
-  /* 36px fechada · 440px aberta — ux.md §3.2/§3.3 */
-  width: var(--rail-width, 36px);
-  background: var(--railbg);
+  /* Largura controlada pelo Column3 interno (.rail 36px / .railOpen 440px).
+   * A célula `auto` do grid se dimensiona pelo conteúdo. */
   overflow-y: auto;
 }
 
