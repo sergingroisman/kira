@@ -72,6 +72,12 @@
   --space-8: 32px;
   --space-10: 40px;
 
+  /* layout — rail (coluna 3) */
+  /* provisório — confirmar valores com o design (Kombai) */
+  --railbg: var(--surface-sunken);
+  --rail-border: var(--border-hairline);
+  --rail-number: var(--fg-muted);
+
   /* raio */
   --radius-sm: 8px;
   --radius-md: 12px;

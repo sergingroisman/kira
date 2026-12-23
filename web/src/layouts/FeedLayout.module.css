@@ -1,0 +1,44 @@
+/*
+ * FeedLayout — grid de 3 colunas fixas.
+ *
+ * Origem:
+ * - Design (ux.md §2): 216 · 664 · 36 / 440.
+ * - Design (ux.md §2): "desenho é de 1.440 px; comportamento abaixo disso não está desenhado".
+ */
+
+.layout {
+  display: grid;
+  grid-template-columns: 216px 1fr auto;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.menu {
+  width: 216px;
+  border-right: 1px solid var(--rail-border);
+  overflow-y: auto;
+}
+
+.feed {
+  /* 664px centralizado, 32px de padding — ux.md §2 */
+  max-width: 664px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px;
+  overflow-y: auto;
+  border-right: 1px solid var(--rail-border);
+}
+
+.rail {
+  /* 36px fechada · 440px aberta — ux.md §3.2/§3.3 */
+  width: var(--rail-width, 36px);
+  background: var(--railbg);
+  overflow-y: auto;
+}
+
+/* Pendência §8.10: responsivo não desenhado — overflow horizontal */
+@media (max-width: 1440px) {
+  .layout {
+    overflow-x: auto;
+  }
+}

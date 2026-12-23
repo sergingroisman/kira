@@ -1,11 +1,19 @@
+/*
+ * Sidebar — menu da coluna 1 (216px).
+ *
+ * Origem:
+ * - Design (ux.md §3.1): menu rotulado com ícone sempre.
+ * - Design (ux.md §2): largura 216px (era 252px no legado).
+ */
+
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 252px;
+  width: 216px;
   flex: none;
   padding: var(--space-5) var(--space-3) var(--space-4);
-  background: var(--surface-sunken);
-  border-right: 1px solid var(--border-hairline);
+  background: var(--railbg);
+  border-right: 1px solid var(--rail-border);
 }
 
 /* o espaçamento entre pato e wordmark é do <Logo>: 0,25 da altura da marca */
@@ -62,44 +70,13 @@
   color: var(--fg-subtle);
 }
 
-.status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding: var(--space-3) var(--space-2) 0;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.live {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
-  flex: none;
-}
-
-/* sem contraparte na API: nada de inventar "online" */
-.liveIdle {
-  background: var(--fg-subtle);
-}
-
-.statusText {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  line-height: 1.6;
-  color: var(--fg-muted);
-}
+/* Status removido — vai pra Column3 (rail) */
 
 @media (max-width: 900px) {
   .sidebar {
     width: 100%;
     border-right: none;
     border-bottom: 1px solid var(--border-hairline);
-  }
-
-  .status {
-    display: none;
   }
 
   .sidebar nav ul {

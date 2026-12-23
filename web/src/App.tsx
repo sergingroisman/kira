@@ -4,24 +4,30 @@ import { Sidebar, type NavItem } from './components/Sidebar'
 import { FeedProvider } from './lib/FeedProvider'
 import { useFeedContext } from './lib/feed-context'
 import { Feed } from './pages/Feed'
+import { FeedLayout } from './layouts/FeedLayout'
+import { Column3 } from './layouts/Column3'
 import styles from './App.module.css'
 
 const primary: NavItem[] = [
-  { id: 'motor', label: 'Motor', icon: 'motor' },
-  { id: 'fontes', label: 'Fontes', icon: 'sources' },
-  { id: 'rag', label: 'RAG', icon: 'rag' },
-  { id: 'drive', label: 'Drive', icon: 'drive' },
-  { id: 'livros', label: 'Livros', icon: 'books' },
+  { id: 'feed', label: 'Feed', icon: 'feed' },
+  { id: 'diagnostico', label: 'Diagnóstico', icon: 'motor' },
   { id: 'projeto', label: 'Projeto', icon: 'project' },
+  { id: 'wiki', label: 'Wiki', icon: 'file' },
+  { id: 'fontes', label: 'Fontes', icon: 'sources' },
+  { id: 'rotinas', label: 'Rotinas', icon: 'clock' },
+  { id: 'conexoes', label: 'Conexões', icon: 'drive' },
+  { id: 'configuracoes', label: 'Configurações', icon: 'motor' },
 ]
 
 const titles: Record<string, string> = {
-  motor: 'Motor',
-  fontes: 'Fontes',
-  rag: 'RAG',
-  drive: 'Drive',
-  livros: 'Livros',
+  feed: 'Feed',
+  diagnostico: 'Diagnóstico',
   projeto: 'Projeto',
+  wiki: 'Wiki',
+  fontes: 'Fontes',
+  rotinas: 'Rotinas',
+  conexoes: 'Conexões',
+  configuracoes: 'Configurações',
   prs: 'PRs',
   metas: 'Metas',
 }
@@ -39,38 +45,24 @@ function Shell() {
   const { state } = useFeedContext()
   const data = state.status === 'ready' ? state.data : null
 
-  // contagem e lista saem do MESMO payload; sem dado, a contagem some em vez de mentir
+  // Contagens só com número real (ux.md §3.1)
   const outputs: NavItem[] = [
     { id: 'feed', label: 'Feed', icon: 'feed', count: data?.summary.feed },
-    // prs/goals não existem mais no §7.3 — removidos (design congelado)
+    { id: 'wiki', label: 'Wiki', icon: 'file', count: data?.summary.staging },
   ]
 
-  // Status do provider (novo formato §7.3)
-  const status = data?.status
-    ? {
-        model: data.status.provider.model,
-        calls_used: data.status.calls_used,
-        calls_max: data.status.calls_max,
-        last_ok_at: data.status.provider.last_ok_at,
-      }
-    : {
-        model: 'modelo —',
-        calls_used: 0,
-        calls_max: 0,
-        last_ok_at: null,
-      }
-
   return (
-    <div className={styles.app}>
-      <Sidebar
-        active={active}
-        onNavigate={setActive}
-        primary={primary}
-        outputs={outputs}
-        status={status}
-      />
-      <main className={styles.main}>
-        {active === 'feed' ? (
+    <FeedLayout
+      menu={
+        <Sidebar
+          active={active}
+          onNavigate={setActive}
+          primary={primary}
+          outputs={outputs}
+        />
+      }
+      feed={
+        active === 'feed' ? (
           <Feed />
         ) : (
           <div className={styles.placeholder}>
@@ -80,8 +72,9 @@ function Shell() {
               description="O Feed é a única tela entregue até agora. As demais entram uma por fase, na ordem do plano."
             />
           </div>
-        )}
-      </main>
-    </div>
+        )
+      }
+      rail={<Column3 status={data?.status ?? null} />}
+    />
   )
 }

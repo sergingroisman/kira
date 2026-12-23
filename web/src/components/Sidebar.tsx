@@ -1,3 +1,11 @@
+/**
+ * Sidebar — menu da coluna 1 (8 itens rotulados com ícone).
+ *
+ * Origem:
+ * - Design (ux.md §3.1): menu rotulado com ícone sempre; contagem só com número real.
+ * - Legado: Sidebar tinha status do provider (modelo + chamadas). Status vai pra Column3.
+ */
+
 import { Logo } from '../brand/Logo'
 import { Icon, type IconName } from './Icon'
 import styles from './Sidebar.module.css'
@@ -14,16 +22,9 @@ type SidebarProps = {
   onNavigate: (id: string) => void
   primary: NavItem[]
   outputs: NavItem[]
-  /** Status do provider (§7.3) — online quando last_ok_at é recente */
-  status: {
-    model: string
-    calls_used: number
-    calls_max: number
-    last_ok_at: string | null
-  }
 }
 
-export function Sidebar({ active, onNavigate, primary, outputs, status }: SidebarProps) {
+export function Sidebar({ active, onNavigate, primary, outputs }: SidebarProps) {
   const item = (nav: NavItem) => {
     const isActive = nav.id === active
     return (
@@ -39,7 +40,8 @@ export function Sidebar({ active, onNavigate, primary, outputs, status }: Sideba
         >
           <Icon name={nav.icon} size={17} />
           <span>{nav.label}</span>
-          {typeof nav.count === 'number' ? (
+          {/* Contagem só com número real — nunca 0 decorativo (ux.md §3.1) */}
+          {typeof nav.count === 'number' && nav.count > 0 ? (
             <span className={styles.count}>{nav.count}</span>
           ) : null}
         </a>
@@ -57,25 +59,14 @@ export function Sidebar({ active, onNavigate, primary, outputs, status }: Sideba
         <ul>{primary.map(item)}</ul>
       </nav>
 
-      <p className={styles.group}>Saídas</p>
-      <nav aria-label="Saídas">
-        <ul>{outputs.map(item)}</ul>
-      </nav>
-
-      <div
-        className={styles.status}
-        title={status.last_ok_at ? undefined : 'a API local ainda não expõe o estado do motor'}
-      >
-        <span
-          className={`${styles.live} ${status.last_ok_at ? '' : styles.liveIdle}`}
-          aria-hidden="true"
-        />
-        <span className={styles.statusText}>
-          {status.model}
-          <br />
-          {status.calls_used}/{status.calls_max} chamadas
-        </span>
-      </div>
+      {outputs.length > 0 && (
+        <>
+          <p className={styles.group}>Saídas</p>
+          <nav aria-label="Saídas">
+            <ul>{outputs.map(item)}</ul>
+          </nav>
+        </>
+      )}
     </aside>
   )
 }
