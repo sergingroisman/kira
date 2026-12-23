@@ -1,0 +1,31 @@
+.duck {
+  display: block;
+  flex: none;
+}
+
+/*
+ * O olho fecha e abre em dois quadros: 96% do ciclo aberto, 4% fechado.
+ * `steps(1)` mantém o quadro inteiro — nada de meio-pixel no meio do caminho.
+ */
+.eye {
+  animation: blink var(--motion-idle) steps(1) infinite;
+  transform-origin: center;
+}
+
+@keyframes blink {
+  0%,
+  96% {
+    opacity: 1;
+  }
+
+  96.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye {
+    animation: none;
+  }
+}

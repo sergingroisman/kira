@@ -1,0 +1,14 @@
+{
+  "name": "kira-v3",
+  "private": true,
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev:server": "bun run --cwd server dev",
+    "dev:web": "bun run --cwd web dev",
+    "test": "bun run --cwd server test",
+    "lint": "bun run --cwd server lint"
+  }
+}

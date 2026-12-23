@@ -1,0 +1,24 @@
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-10);
+}
+
+@media (max-width: 900px) {
+  .app {
+    flex-direction: column;
+  }
+}

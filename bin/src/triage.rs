@@ -175,11 +175,10 @@ pub fn run(request_path: &Path, report_path: &Path) -> Result<Summary, TriageErr
     let found = findings.iter().filter(|f| f.exists).count();
     let not_found = findings.len() - found;
     let report = Report::ok(request.generation, findings);
-    crate::report::write(report_path, &report)
-        .map_err(|e| TriageError::ReportUnwritable {
-            path: report_path.to_path_buf(),
-            reason: e.to_string(),
-        })?;
+    crate::report::write(report_path, &report).map_err(|e| TriageError::ReportUnwritable {
+        path: report_path.to_path_buf(),
+        reason: e.to_string(),
+    })?;
 
     Ok(Summary {
         findings: report.summary.findings,
@@ -226,9 +225,12 @@ fn value_to_string(v: &serde_json::Value) -> Option<String> {
         serde_json::Value::String(s) => Some(s.clone()),
         serde_json::Value::Number(n) => Some(n.to_string()),
         serde_json::Value::Bool(b) => Some(b.to_string()),
-        serde_json::Value::Array(arr) => {
-            Some(arr.iter().filter_map(value_to_string).collect::<Vec<_>>().join(" "))
-        }
+        serde_json::Value::Array(arr) => Some(
+            arr.iter()
+                .filter_map(value_to_string)
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
         _ => None,
     }
 }
@@ -315,11 +317,13 @@ fn extract_anchors(text: &str) -> Vec<Anchor> {
         if let Some(line_str) = line_part {
             if let Ok(line) = line_str.parse::<u32>() {
                 let anchor = to_anchor(path_part, Some(line), token);
-                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
+                seen.entry((anchor.path.clone(), anchor.line))
+                    .or_insert(anchor.text);
             } else {
                 // ':' na ponta direita sem número => trata como path puro.
                 let anchor = to_anchor(path_part, None, token);
-                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
+                seen.entry((anchor.path.clone(), anchor.line))
+                    .or_insert(anchor.text);
             }
         } else {
             // Sem ':' — pode ser path puro como "src/store/mod.rs".
@@ -327,7 +331,8 @@ fn extract_anchors(text: &str) -> Vec<Anchor> {
             // SEM exigência de ponto: Makefile/Dockerfile/LICENSE são âncoras reais.
             if has_file_name(path_part) {
                 let anchor = to_anchor(path_part, None, token);
-                seen.entry((anchor.path.clone(), anchor.line)).or_insert(anchor.text);
+                seen.entry((anchor.path.clone(), anchor.line))
+                    .or_insert(anchor.text);
             }
         }
     }
@@ -477,7 +482,10 @@ mod tests {
 
     #[test]
     fn normalizes_backslash_to_slash() {
-        assert_eq!(normalize_path("src\\main.rs:10", Path::new("/x")), "src/main.rs:10");
+        assert_eq!(
+            normalize_path("src\\main.rs:10", Path::new("/x")),
+            "src/main.rs:10"
+        );
     }
 
     #[test]
@@ -499,7 +507,10 @@ mod tests {
 
     #[test]
     fn normalizes_relative() {
-        assert_eq!(normalize_path("./src/main.rs", Path::new("/x")), "src/main.rs");
+        assert_eq!(
+            normalize_path("./src/main.rs", Path::new("/x")),
+            "src/main.rs"
+        );
     }
 
     #[test]

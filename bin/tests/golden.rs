@@ -32,7 +32,11 @@ fn build_request(tmp: &Path) -> PathBuf {
         );
     }
     let tmp_path = tmp.join("request.json");
-    fs::write(&tmp_path, serde_json::to_string_pretty(&request).unwrap() + "\n").unwrap();
+    fs::write(
+        &tmp_path,
+        serde_json::to_string_pretty(&request).unwrap() + "\n",
+    )
+    .unwrap();
     tmp_path
 }
 
@@ -80,7 +84,10 @@ fn byte_a_byte_deterministic_report() {
 
     let r1 = fs::read(&report1).unwrap();
     let r2 = fs::read(&report2).unwrap();
-    assert_eq!(r1, r2, "mesma entrada deve gerar o mesmo report byte a byte");
+    assert_eq!(
+        r1, r2,
+        "mesma entrada deve gerar o mesmo report byte a byte"
+    );
 
     // Contra o expected congelado — normaliza line endings para comparação cross-platform.
     let expected_path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -92,8 +99,7 @@ fn byte_a_byte_deterministic_report() {
     let r1_normalized = String::from_utf8(r1.clone()).unwrap().replace("\r\n", "\n");
     let expected_normalized = expected.replace("\r\n", "\n");
     assert_eq!(
-        r1_normalized,
-        expected_normalized,
+        r1_normalized, expected_normalized,
         "report deve bater com o expected-report-900101.json congelado"
     );
 
@@ -121,7 +127,11 @@ fn ghost_evidence_becomes_not_found() {
             }
         }
     });
-    fs::write(&request_path, serde_json::to_string_pretty(&bogus).unwrap() + "\n").unwrap();
+    fs::write(
+        &request_path,
+        serde_json::to_string_pretty(&bogus).unwrap() + "\n",
+    )
+    .unwrap();
 
     let out = run_kira(&request_path, &report_path);
     assert!(out.status.success());
@@ -150,13 +160,20 @@ fn malformed_request_writes_error_report() {
     fs::write(&request_path, "{ isso nao eh json }").unwrap();
 
     let out = run_kira(&request_path, &report_path);
-    assert_eq!(out.status.code(), Some(2), "exit code de erro de contrato é 2");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "exit code de erro de contrato é 2"
+    );
 
     // Report sempre existe mesmo em erro — contrato do Muse.
     let report_text = fs::read_to_string(&report_path).unwrap();
     let report: serde_json::Value = serde_json::from_str(&report_text).unwrap();
     assert_eq!(report["status"], "error");
-    assert!(report["remediation"].as_str().is_some(), "remediation deve estar presente");
+    assert!(
+        report["remediation"].as_str().is_some(),
+        "remediation deve estar presente"
+    );
 
     let _ = fs::remove_dir_all(&tmp);
 }

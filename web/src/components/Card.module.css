@@ -1,0 +1,39 @@
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.dark {
+  background: var(--surface-dark);
+  border-color: var(--surface-dark);
+  color: var(--fg-on-dark);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  font-family: var(--font-ui);
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+
+.dark .meta {
+  color: var(--fg-on-dark-muted);
+}

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [v3/ground-up]
+  pull_request:
+
+# MÍNIMO por decisão do dono (ADR-0007/mvp-v3): gates do AGENTS §Código 5,
+# nas linguagens do PR. Cresce depois, sem virar gargalo.
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: fmt
+        run: cargo fmt -p kira -- --check
+      - name: clippy
+        run: cargo clippy -p kira --all-targets -- -D warnings
+      - name: test
+        run: cargo test -p kira
+      - name: build
+        run: cargo build -p kira
+
+  ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: install (workspaces web+server; lockfile é a verdade)
+        run: bun install --frozen-lockfile
+      - name: lint (tsc --noEmit — o eslint entra quando houver estilo a gardar)
+        run: bun run lint
+      - name: test
+        run: bun test server

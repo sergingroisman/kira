@@ -1,0 +1,29 @@
+.tag {
+  display: inline-block;
+  padding: 3px var(--space-2);
+  border-radius: 6px;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.neutral {
+  background: var(--surface-sunken);
+  color: var(--fg-muted);
+}
+
+.crit {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.wait {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.done {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
