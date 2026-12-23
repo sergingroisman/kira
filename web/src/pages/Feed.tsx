@@ -15,12 +15,14 @@ import { useFeedContext } from '../lib/feed-context'
 import styles from './Feed.module.css'
 
 const kindIcon: Record<FeedKind, IconName> = {
-  scan: 'alert',
-  triage: 'clock',
-  rag: 'books',
-  wiki: 'file',
-  pr: 'branch',
+  source: 'books',
+  findings: 'alert',
+  correction: 'clock',
+  approval: 'check',
+  answer: 'magnifier',
+  draft: 'branch',
   goal: 'target',
+  staging: 'file',
 }
 
 const iconTone: Record<FeedTone, string> = {
@@ -41,16 +43,9 @@ export function Feed() {
   const [prompt, setPrompt] = useState('')
   const [notice, setNotice] = useState<ReactNode>(null)
   const [activeSources, setActiveSources] = useState<string[]>(['project'])
-  const [suggestionDismissed, setSuggestionDismissed] = useState(false)
   const promptRef = useRef<HTMLInputElement>(null)
 
   const data = state.status === 'ready' ? state.data : null
-
-  const writePrompt = (text: string, message: ReactNode) => {
-    setPrompt(text)
-    setNotice(message)
-    promptRef.current?.focus()
-  }
 
   const toggleSource = (id: string) => {
     setActiveSources((current) =>
@@ -69,9 +64,7 @@ export function Feed() {
           <span className={styles.headMascot}>
             <Mascot height={52} />
           </span>
-          <Button iconLeft="plus" onClick={() => writePrompt('', null)}>
-            Novo chat
-          </Button>
+          <Button iconLeft="plus">Novo chat</Button>
         </div>
       </header>
 
@@ -164,19 +157,7 @@ export function Feed() {
       ) : null}
 
       {data ? (
-        <FeedContent
-          data={data}
-          suggestionHidden={suggestionDismissed}
-          onDismissSuggestion={() => setSuggestionDismissed(true)}
-          onUseSuggestion={(command) =>
-            writePrompt(
-              command,
-              <>
-                <code>{command}</code> está no prompt. Nada foi executado — rode no terminal.
-              </>,
-            )
-          }
-        />
+        <FeedContent data={data} />
       ) : null}
     </div>
   )
@@ -184,14 +165,10 @@ export function Feed() {
 
 type FeedContentProps = {
   data: FeedPayload
-  suggestionHidden: boolean
-  onDismissSuggestion: () => void
-  onUseSuggestion: (command: string) => void
 }
 
-function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggestion }: FeedContentProps) {
+function FeedContent({ data }: FeedContentProps) {
   const entries = data.entries
-  const suggestion = suggestionHidden ? null : data.suggestion
 
   return (
     <>
@@ -206,26 +183,6 @@ function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggest
             <em>novos do seu projeto</em>
           </p>
         </Card>
-        <Card>
-          <div className={styles.stripHead}>
-            <Icon name="pullRequests" size={15} />
-            <span>PRs</span>
-          </div>
-          <p className={styles.stripNumber}>
-            {data.summary.prs}
-            <em>aguardando revisão</em>
-          </p>
-        </Card>
-        <Card>
-          <div className={styles.stripHead}>
-            <Icon name="goals" size={15} />
-            <span>Metas</span>
-          </div>
-          <p className={styles.stripNumber}>
-            {data.summary.goals}
-            <em>em progresso</em>
-          </p>
-        </Card>
       </div>
 
       <section className={styles.list} aria-labelledby="atividade">
@@ -234,7 +191,7 @@ function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggest
             Atividade
           </h2>
           <span className="t-micro">
-            {data.source === 'local' ? 'dados locais · hoje' : 'hoje'}
+            {data.source === 'mock' ? 'dados locais · hoje' : 'hoje'}
           </span>
         </div>
 
@@ -251,7 +208,7 @@ function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggest
             <ul>
               {entries.map((entry) => (
                 <li key={entry.id} className={styles.row}>
-                  <span className={`${styles.ico} ${iconTone[entry.tag.tone]}`}>
+                  <span className={`${styles.ico} ${iconTone[entry.state === 'awaiting_human' || entry.state === 'awaiting_approval' || entry.state === 'awaiting_review' ? 'wait' : entry.state === 'failed' ? 'crit' : 'neutral']}`}>
                     <Icon name={kindIcon[entry.kind]} size={16} />
                   </span>
                   <div className={styles.rowBody}>
@@ -262,7 +219,9 @@ function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggest
                   </div>
                   <div className={styles.rowRight}>
                     <span className={styles.time}>{entry.time}</span>
-                    <Tag tone={entry.tag.tone}>{entry.tag.label}</Tag>
+                    {entry.state !== 'ok' && entry.state !== 'failed' && (
+                      <Tag tone="wait">{entry.state}</Tag>
+                    )}
                   </div>
                 </li>
               ))}
@@ -270,27 +229,6 @@ function FeedContent({ data, suggestionHidden, onDismissSuggestion, onUseSuggest
           </Card>
         )}
       </section>
-
-      {suggestion ? (
-        <aside className={styles.suggestion} aria-labelledby="sugestao">
-          <Mascot height={64} />
-          <div className={styles.suggestionBody}>
-            <p id="sugestao" className={styles.suggestionLabel}>
-              Sugestão
-              {suggestion.generated ? <em>gerada</em> : null}
-            </p>
-            <p className={styles.suggestionText}>{suggestion.text}</p>
-          </div>
-          <div className={styles.suggestionActions}>
-            <Button variant="ghost" size="sm" onClick={onDismissSuggestion}>
-              Ignorar
-            </Button>
-            <Button size="sm" onClick={() => onUseSuggestion(suggestion.command)}>
-              Levar ao prompt
-            </Button>
-          </div>
-        </aside>
-      ) : null}
     </>
   )
 }

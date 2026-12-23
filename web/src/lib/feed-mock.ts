@@ -1,0 +1,173 @@
+/**
+ * Mock do Feed (v3) — 8 corpos + ItemDetail
+ *
+ * Origem:
+ * - REA (Hatch): padrão "mock antes de UI" com contrato claro
+ * - Design (ux.md §5): 8 corpos de card (achados, correção, escrita, resposta, rascunho, meta, staging, fonte)
+ * - Design (ux.md §7.3): ItemDetail para dossiê (coluna 3)
+ * - Legado: localFeed do api.ts antigo (6 kinds, desatualizado)
+ *
+ * Este mock cobre:
+ * - Os 8 kinds (source, findings, correction, approval, answer, draft, goal, staging)
+ * - Prova da queda: fonte COM capa OG image e fonte SEM capa
+ * - Estados de espera (awaiting_human, awaiting_approval, awaiting_review)
+ * - Sources ancoradas (arquivo:linhas, página:idade, chamada:modelo)
+ * - Trilha de machine-activity (eventos timestamped)
+ */
+
+import type { FeedPayload, ItemDetail } from './api'
+
+export const mockFeed: FeedPayload = {
+  source: 'mock',
+  devName: 'serginho',
+  summary: {
+    feed: 5,
+    staging: 2,
+  },
+  status: {
+    provider: {
+      model: 'qwen3.5:4b',
+      last_ok_at: '2026-12-23T14:46:00Z',
+    },
+    calls_used: 11,
+    calls_max: 50,
+    rounds_today: 3,
+    next_round_at: '2026-12-24T06:00:00Z',
+  },
+  entries: [
+    // 1. Fonte COM capa OG (prova de que funciona)
+    {
+      id: 'source-1',
+      kind: 'source',
+      title: 'REST 7.2 marca System.History como somente leitura em updates de work item',
+      detail: 'learn.microsoft.com/azure/devops · gerada',
+      time: '3 h',
+      state: 'ok',
+      awaiting_since: null,
+      sources: [
+        {
+          url: 'https://learn.microsoft.com/azure/devops',
+          title: 'REST 7.2 — Work Items',
+          og_image: 'https://learn.microsoft.com/og-image.png',
+        },
+      ],
+    },
+    // 2. Fonte SEM capa (prova da queda)
+    {
+      id: 'source-2',
+      kind: 'source',
+      title: 'Ollama 0.17.1 fecha o CVE-2026-7482 e assina o blob do modelo',
+      detail: 'ollama.com/blog · gerada',
+      time: '2 h',
+      state: 'ok',
+      awaiting_since: null,
+      sources: [
+        {
+          url: 'https://ollama.com/blog/v0.17.1',
+          title: 'Ollama v0.17.1',
+          og_image: null, // SEM CAPA — prova da queda
+        },
+      ],
+    },
+    // 3. Achados (com conversa inline PromptField)
+    {
+      id: 'findings-1',
+      kind: 'findings',
+      title: '8 achados críticos em 42 pacotes',
+      detail: '.kira/findings.json · dotnet · 3 transitivos',
+      time: '7 min',
+      state: 'awaiting_human',
+      awaiting_since: '2026-12-23T14:46:00Z',
+      sources: [],
+    },
+    // 4. Correção (com rádio + sugerido)
+    {
+      id: 'correction-1',
+      kind: 'correction',
+      title: 'Causa raiz prevista no item 4821',
+      detail: 'src/ado/client.rs · confiança 0,72 · 3 arquivos de contexto',
+      time: '14 min',
+      state: 'awaiting_approval',
+      awaiting_since: '2026-12-23T14:39:00Z',
+      sources: [],
+    },
+    // 5. Resposta (com selo "gerada")
+    {
+      id: 'answer-1',
+      kind: 'answer',
+      title: 'Causa do 4821, com 3 fontes',
+      detail: 'qwen3.5:4b · 8,4 mil tokens · chamada 3 de 50',
+      time: '2 min',
+      state: 'ok',
+      awaiting_since: null,
+      sources: [
+        { url: 'src/ado/client.rs:118', title: 'client.rs:118', og_image: null },
+        { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
+        { url: 'Refactoring · pág. 214', title: 'Refactoring · pág. 214', og_image: null },
+      ],
+    },
+    // 6. Rascunho (com diff stats)
+    {
+      id: 'draft-1',
+      kind: 'draft',
+      title: 'Rascunho do PR #128 pronto',
+      detail: 'sem push, sem rede · base main',
+      time: '31 min',
+      state: 'awaiting_review',
+      awaiting_since: '2026-12-23T14:22:00Z',
+      sources: [],
+    },
+    // 7. Meta (com barras de progresso)
+    {
+      id: 'goal-1',
+      kind: 'goal',
+      title: 'Meta "zerar críticos" em 7 de 11',
+      detail: 'fecha em 29/12 · no prazo',
+      time: '2 h',
+      state: 'ok',
+      awaiting_since: null,
+      sources: [],
+    },
+    // 8. Staging (com selo "staging" + promover)
+    {
+      id: 'staging-1',
+      kind: 'staging',
+      title: '2 páginas novas em staging de wiki',
+      detail: '.kira/wiki-staging/ · promoção é humana',
+      time: '1 h',
+      state: 'awaiting_human',
+      awaiting_since: '2026-12-23T13:53:00Z',
+      sources: [],
+    },
+    // 9. Escrita (comando + efeitos)
+    {
+      id: 'approval-1',
+      kind: 'approval',
+      title: 'Escrita pendente no item 4821',
+      detail: 'o ciclo parou em awaiting_approval · 1 arquivo marcado',
+      time: '48 min',
+      state: 'awaiting_approval',
+      awaiting_since: '2026-12-23T14:05:00Z',
+      sources: [],
+    },
+  ],
+}
+
+export const mockItemDetail: ItemDetail = {
+  command: 'kira approve 4821',
+  effects: [
+    { kind: 'disco', detail: '.kira/wiki/bugs/4821.md' },
+    { kind: 'rede', detail: 'nenhuma' },
+    { kind: 'llm', detail: 'nenhuma' },
+  ],
+  sources: [
+    { url: 'src/ado/client.rs:118', title: 'client.rs:118', og_image: null },
+    { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
+    { url: 'chamada 11 de 50', title: 'qwen3.5:4b', og_image: null },
+  ],
+  trilha: [
+    { hora: '14:06', evento: 'scan' },
+    { hora: '14:07', evento: 'triagem' },
+    { hora: '14:08', evento: 'aguardando aprovação' },
+  ],
+}

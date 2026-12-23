@@ -1,17 +1,52 @@
 /**
- * Cliente da API local do KIRA.
+ * Contrato de dados do Feed (v3) — §7.3 do ux.md
  *
- * O app é servido pelo próprio binário em loopback, então todo endpoint é
- * relativo (`/api/...`). Enquanto o endpoint não existe no Rust, `getFeed`
- * devolve o mesmo formato a partir de dados locais e marca `source: 'local'`
- * — a interface mostra a origem em vez de fingir que veio do motor.
+ * Origem:
+ * - REA (Hatch/Muse/Grok): vocabulário 2 camadas — UI fala humano, código fala técnico
+ * - Design (ux.md §7.3): campos que a tela precisa
+ * - Legado: api.ts antigo tinha 6 kinds, status.calls string, sem awaiting_since
  *
- * Campo que a API ainda não expõe vem `null` e a tela mostra `—` ou omite.
- * Nada de valor inventado para preencher buraco.
+ * Mudanças principais:
+ * - FeedKind: 6 → 8 valores (source, findings, correction, approval, answer, draft, goal, staging)
+ * - state: enum forte (awaiting_human/awaiting_approval/awaiting_review/ok/failed) — era tag.label string livre
+ * - calls_used/calls_max: inteiros — era status.calls string
+ * - awaiting_since: novo (idade da espera)
+ * - rounds_today, next_round_at: novos (rail do pato)
+ * - provider_state.last_ok_at: novo ("online · há 19 min")
+ * - sources[{url, title, og_image}]: novo ("2 fontes · 1 link")
+ * - ItemDetail: novo (dossiê coluna 3: comando, efeitos, fontes, trilha)
  */
 
-export type FeedKind = 'scan' | 'triage' | 'rag' | 'wiki' | 'pr' | 'goal'
+// ---------- Kinds (8 corpos do design) ----------
+
+export type FeedKind =
+  | 'source'
+  | 'findings'
+  | 'correction'
+  | 'approval'
+  | 'answer'
+  | 'draft'
+  | 'goal'
+  | 'staging'
+
+// ---------- Estados semânticos ----------
+
+export type FeedState =
+  | 'awaiting_human'
+  | 'awaiting_approval'
+  | 'awaiting_review'
+  | 'ok'
+  | 'failed'
+
 export type FeedTone = 'crit' | 'wait' | 'done' | 'neutral'
+
+// ---------- Tipos do feed ----------
+
+export type Source = {
+  url: string
+  title: string
+  og_image: string | null
+}
 
 export type FeedEntry = {
   id: string
@@ -20,108 +55,101 @@ export type FeedEntry = {
   /** campos reais: caminho, contagem, confiança — nunca frase gerada */
   detail: string
   time: string
-  tag: { label: string; tone: FeedTone }
+  /** estado semântico (era tag.label string livre — agora enum forte) */
+  state: FeedState
+  /** idade da espera (novo — "aguardando desde 14:06") */
+  awaiting_since: string | null
+  /** fontes ancoradas (novo — "2 fontes · 1 link") */
+  sources: Source[]
 }
 
-export type Suggestion = {
-  id: string
-  text: string
-  /** comando que resolve a sugestão; a tela só preenche o campo, nunca executa */
+export type ItemDetail = {
+  /** comando a copiar (ex: "kira approve 4821") */
   command: string
-  /** true quando o texto foi escrito pelo modelo, não por um campo do store */
-  generated: boolean
+  /** efeitos declarados: disco/rede/llm */
+  effects: Array<{
+    kind: 'disco' | 'rede' | 'llm'
+    detail: string
+  }>
+  /** fontes ancoradas (3 linhas: arquivo:linhas · página:idade · chamada:modelo) */
+  sources: Source[]
+  /** trilha de machine-activity (eventos timestamped) */
+  trilha: Array<{
+    hora: string
+    evento: string
+  }>
+}
+
+export type ProviderState = {
+  /** tag do modelo ativo, ex.: qwen3.5:4b */
+  model: string
+  /** última vez que respondeu ok (novo — "online · há 19 min") */
+  last_ok_at: string | null
 }
 
 export type FeedStatus = {
-  /** tag do modelo ativo, ex.: qwen3.5:4b */
-  model: string
-  /** chamadas de LLM usadas hoje dentro do teto diário */
-  calls: string
-  online: boolean
+  provider: ProviderState
+  /** chamadas de LLM usadas hoje — INTEIRO (era string) */
+  calls_used: number
+  /** teto diário — INTEIRO (era string) */
+  calls_max: number
+  /** rodadas executadas hoje (novo — "3 rodadas") */
+  rounds_today: number
+  /** próxima rodada agendada (novo — "06:00 amanhã") */
+  next_round_at: string | null
+}
+
+export type FeedSummary = {
+  /** contagem do menu "Feed 5" */
+  feed: number
+  /** contagem do menu "Wiki 2" */
+  staging: number
 }
 
 export type FeedPayload = {
-  /** `dev_name` do config.toml; null enquanto a API não expõe */
+  /** dev_name do config.toml; null enquanto a API não expõe */
   devName: string | null
-  summary: { feed: number; prs: number; goals: number }
+  summary: FeedSummary
   entries: FeedEntry[]
-  suggestion: Suggestion | null
-  /** estado do backend de IA; null enquanto não houver `/api/status` */
+  /** estado do backend de IA; null enquanto não houver /api/status */
   status: FeedStatus | null
-  source: 'api' | 'local'
+  source: 'api' | 'mock'
 }
 
-const localFeed: FeedPayload = {
-  source: 'local',
-  devName: null,
-  status: null,
-  summary: { feed: 3, prs: 1, goals: 2 },
-  entries: [
-    {
-      id: 'scan-1',
-      kind: 'scan',
-      title: 'scan encontrou 8 achados críticos',
-      detail: '.kira/findings.json · dotnet · 42 pacotes · 3 transitivos',
-      time: '12:04',
-      tag: { label: '8 críticos', tone: 'crit' },
-    },
-    {
-      id: 'triage-4821',
-      kind: 'triage',
-      title: 'Item 4821 · causa raiz prevista',
-      detail: 'confiança 0,72 · src/ado/client.rs · 3 arquivos no contexto',
-      time: '11:41',
-      tag: { label: 'aguarda triage', tone: 'wait' },
-    },
-    {
-      id: 'rag-fowler',
-      kind: 'rag',
-      title: 'Refactoring, de Fowler · indexado',
-      detail: '412 trechos · nomic-embed-text · 18,4 MB em .kira/rag/inbox',
-      time: '11:20',
-      tag: { label: 'indexado', tone: 'done' },
-    },
-    {
-      id: 'wiki-staging',
-      kind: 'wiki',
-      title: '3 páginas em wiki-staging',
-      detail: 'decisoes.md · padroes.md · bugs/ado-timeout.md',
-      time: '10:58',
-      tag: { label: 'promover', tone: 'wait' },
-    },
-    {
-      id: 'pr-128',
-      kind: 'pr',
-      title: 'Rascunho de PR #128 pronto',
-      detail: '5 arquivos · 2 commits · sem push, sem rede',
-      time: '10:12',
-      tag: { label: 'revisar', tone: 'wait' },
-    },
-    {
-      id: 'goal-crit',
-      kind: 'goal',
-      title: 'Meta “zera críticos” em 62%',
-      detail: '7 de 11 itens triados · fecha em 29/12',
-      time: '09:30',
-      tag: { label: 'no prazo', tone: 'done' },
-    },
-  ],
-  suggestion: {
-    id: 'sug-1',
-    text: 'Triar os 8 críticos de Azure.DevOps antes do próximo scan.',
-    command: 'kira triage 4821',
-    generated: true,
-  },
-}
+// ---------- API ----------
 
 export async function getFeed(signal?: AbortSignal): Promise<FeedPayload> {
   try {
-    const response = await fetch('/api/feed', { signal, headers: { accept: 'application/json' } })
+    const response = await fetch('/api/feed', {
+      signal,
+      headers: { accept: 'application/json' },
+    })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const payload = (await response.json()) as Omit<FeedPayload, 'source'>
     return { ...payload, source: 'api' }
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
-    return localFeed
+    // Fallback para mock quando API não existe (F0) ou falha
+    const { mockFeed } = await import('./feed-mock')
+    return { ...mockFeed, source: 'mock' }
+  }
+}
+
+export async function getItemDetail(
+  itemId: string,
+  signal?: AbortSignal
+): Promise<ItemDetail | null> {
+  try {
+    const response = await fetch(`/api/feed/${itemId}`, {
+      signal,
+      headers: { accept: 'application/json' },
+    })
+    if (!response.ok) return null
+    return (await response.json()) as ItemDetail
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+    // Fallback para mock quando API não existe (F0)
+    const { mockItemDetail } = await import('./feed-mock')
+    return mockItemDetail
   }
 }

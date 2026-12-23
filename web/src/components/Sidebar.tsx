@@ -14,8 +14,13 @@ type SidebarProps = {
   onNavigate: (id: string) => void
   primary: NavItem[]
   outputs: NavItem[]
-  /** `online` só é true quando a API confirma o backend de IA */
-  status: { model: string; calls: string; online?: boolean }
+  /** Status do provider (§7.3) — online quando last_ok_at é recente */
+  status: {
+    model: string
+    calls_used: number
+    calls_max: number
+    last_ok_at: string | null
+  }
 }
 
 export function Sidebar({ active, onNavigate, primary, outputs, status }: SidebarProps) {
@@ -59,16 +64,16 @@ export function Sidebar({ active, onNavigate, primary, outputs, status }: Sideba
 
       <div
         className={styles.status}
-        title={status.online ? undefined : 'a API local ainda não expõe o estado do motor'}
+        title={status.last_ok_at ? undefined : 'a API local ainda não expõe o estado do motor'}
       >
         <span
-          className={`${styles.live} ${status.online ? '' : styles.liveIdle}`}
+          className={`${styles.live} ${status.last_ok_at ? '' : styles.liveIdle}`}
           aria-hidden="true"
         />
         <span className={styles.statusText}>
           {status.model}
           <br />
-          {status.calls}
+          {status.calls_used}/{status.calls_max} chamadas
         </span>
       </div>
     </aside>

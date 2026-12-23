@@ -42,13 +42,23 @@ function Shell() {
   // contagem e lista saem do MESMO payload; sem dado, a contagem some em vez de mentir
   const outputs: NavItem[] = [
     { id: 'feed', label: 'Feed', icon: 'feed', count: data?.summary.feed },
-    { id: 'prs', label: 'PRs', icon: 'pullRequests', count: data?.summary.prs },
-    { id: 'metas', label: 'Metas', icon: 'goals', count: data?.summary.goals },
+    // prs/goals não existem mais no §7.3 — removidos (design congelado)
   ]
 
+  // Status do provider (novo formato §7.3)
   const status = data?.status
-    ? { model: data.status.model, calls: data.status.calls, online: data.status.online }
-    : { model: 'modelo —', calls: 'chamadas —', online: false }
+    ? {
+        model: data.status.provider.model,
+        calls_used: data.status.calls_used,
+        calls_max: data.status.calls_max,
+        last_ok_at: data.status.provider.last_ok_at,
+      }
+    : {
+        model: 'modelo —',
+        calls_used: 0,
+        calls_max: 0,
+        last_ok_at: null,
+      }
 
   return (
     <div className={styles.app}>
