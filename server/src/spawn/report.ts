@@ -25,10 +25,10 @@ export type TriageReport = {
 export class ReportValidationError extends Error {
   remediation: string;
 
-  constructor(motivo: string) {
-    super(`report.json malformado: ${motivo}`);
+  constructor(reason: string) {
+    super(`report.json malformado: ${reason}`);
     this.name = "ReportValidationError";
-    this.remediation = `o report.json não está no contrato da R0b1 (${motivo}). verifique o binário (KIRA_BIN), rode "cargo build -p kira" e sincronize de novo.`;
+    this.remediation = `o report.json não está no contrato da R0b1 (${reason}). verifique o binário (KIRA_BIN), rode "cargo build -p kira" e sincronize de novo.`;
   }
 }
 

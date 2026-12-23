@@ -29,12 +29,12 @@ type Column3Props = {
 }
 
 /** dossiê carregado + PARA QUAL entrada (loading derivado: loadedFor ≠ entry.id) */
-type DossieEstado = { loadedFor: string | null; detail: ItemDetail | null }
+type DossierState = { loadedFor: string | null; detail: ItemDetail | null }
 
 export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Column3Props) {
   // Dossiê do item selecionado — GET /api/feed/:id (F0: mock quando o feed é mock)
-  const [dossie, setDossie] = useState<DossieEstado>({ loadedFor: null, detail: null })
-  const carregando = entry !== null && dossie.loadedFor !== entry.id
+  const [dossier, setDossier] = useState<DossierState>({ loadedFor: null, detail: null })
+  const loading = entry !== null && dossier.loadedFor !== entry.id
 
   useEffect(() => {
     if (!entry) return
@@ -43,10 +43,10 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
 
     getItemDetail(entry.id, controller.signal, { fallbackMock: feedSource === 'mock' })
       .then((data) => {
-        if (active) setDossie({ loadedFor: entry.id, detail: data })
+        if (active) setDossier({ loadedFor: entry.id, detail: data })
       })
       .catch(() => {
-        if (active) setDossie({ loadedFor: entry.id, detail: null })
+        if (active) setDossier({ loadedFor: entry.id, detail: null })
       })
 
     return () => {
@@ -127,9 +127,9 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
               <>
                 {/* tipo · idade vêm da ENTRADA; id · domínio do ItemDetail (ADR-0009);
                     durante o carregamento, "—" — nunca o dossiê de outro item */}
-                <span>item {carregando ? '—' : dossie.detail?.item_id ?? '—'}</span>
+                <span>item {loading ? '—' : dossier.detail?.item_id ?? '—'}</span>
                 <span>{bodyLabel[entry.kind]}</span>
-                {!carregando && dossie.detail?.domain ? <span>{dossie.detail.domain}</span> : null}
+                {!loading && dossier.detail?.domain ? <span>{dossier.detail.domain}</span> : null}
                 <span>{entry.time}</span>
               </>
             ) : (
@@ -149,7 +149,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
           <div className={styles['rail-content']}>
             {/* Sem entrada, dossiê NENHUM — dossiê de item anterior é evidência
                 fantasma (judge E; causa-raiz do estado morto fica para a F1) */}
-            {entry ? <Dossier loading={carregando} detail={dossie.detail} /> : null}
+            {entry ? <Dossier loading={loading} detail={dossier.detail} /> : null}
           </div>
         </>
       )}

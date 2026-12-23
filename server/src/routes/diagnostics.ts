@@ -13,7 +13,7 @@ import {
   createFeedEntry,
   nextGeneration,
   nowIso,
-  tempoRelativo,
+  relativeTime,
   updateCaseReport,
   type Source,
 } from "../store/cases";
@@ -28,7 +28,7 @@ export type ServerContext = {
   binPath: string;
 };
 
-const LIMITE_TEXTO = 10_000;
+const MAX_TEXT_LENGTH = 10_000;
 
 export const diagnosticsRoutes = (ctx: ServerContext) => {
   const app = new Hono();
@@ -51,10 +51,10 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
         400,
       );
     }
-    if (text.length > LIMITE_TEXTO) {
+    if (text.length > MAX_TEXT_LENGTH) {
       return c.json(
         {
-          error: `o texto passa do limite de ${LIMITE_TEXTO} caracteres. encurte a descrição ou anexe o trecho de código em arquivo.`,
+          error: `o texto passa do limite de ${MAX_TEXT_LENGTH} caracteres. encurte a descrição ou anexe o trecho de código em arquivo.`,
         },
         400,
       );
@@ -95,9 +95,9 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
         id: `diagnostics-${caseId}`,
         caseId,
         kind: "diagnostics",
-        title: primeiraLinha(text, caseId),
-        detail: `${relSpawn(ctx.stateDir, spawnDir)} · erro tagado`,
-        time: tempoRelativo(nowIso()),
+        title: firstLine(text, caseId),
+        detail: `${relativeSpawnPath(ctx.stateDir, spawnDir)} · erro tagado`,
+        time: relativeTime(nowIso()),
         state: "failed",
         awaitingSince: null,
         sources: [],
@@ -108,7 +108,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
           remediation:
             spawn.error ??
             report?.remediation ??
-            remediationDeSpawn(reportError),
+            spawnRemediation(reportError),
         },
       });
       return c.json(
@@ -116,7 +116,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
           case_id: caseId,
           status: "error",
           remediation:
-            spawn.error ?? report?.remediation ?? remediationDeSpawn(reportError),
+            spawn.error ?? report?.remediation ?? spawnRemediation(reportError),
         },
         200,
       );
@@ -129,9 +129,9 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
       id: `diagnostics-${caseId}`,
       caseId,
       kind: "diagnostics",
-      title: primeiraLinha(text, caseId),
-      detail: relSpawn(ctx.stateDir, spawnDir),
-      time: tempoRelativo(nowIso()),
+      title: firstLine(text, caseId),
+      detail: relativeSpawnPath(ctx.stateDir, spawnDir),
+      time: relativeTime(nowIso()),
       state: "awaiting_approval",
       awaitingSince: nowIso(),
       sources: report.findings.map((f): Source => ({ url: f.text, title: f.text, og_image: null })),
@@ -153,15 +153,15 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
   return app;
 };
 
-function primeiraLinha(text: string, caseId: number): string {
-  const linha = text.split("\n")[0]?.trim() ?? "";
-  return linha.length > 0 ? linha : `item ${caseId}`;
+function firstLine(text: string, caseId: number): string {
+  const line = text.split("\n")[0]?.trim() ?? "";
+  return line.length > 0 ? line : `item ${caseId}`;
 }
 
-function relSpawn(stateDir: string, spawnDir: string): string {
+function relativeSpawnPath(stateDir: string, spawnDir: string): string {
   return `${basename(stateDir)}/spawn/${basename(spawnDir)}`;
 }
 
-function remediationDeSpawn(reportError: string | null): string {
+function spawnRemediation(reportError: string | null): string {
   return `${reportError ?? "report ilegível"}. verifique o binário (KIRA_BIN), rode "cargo build -p kira" e sincronize de novo.`;
 }

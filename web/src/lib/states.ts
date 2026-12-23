@@ -103,15 +103,15 @@ export const bodyLabel: Record<FeedKind, string> = {
  * mora no mock — contrato); horário em UTC (decisão da Pedra B).
  */
 export function waitingSince(awaiting_since: string): string {
-  const desde = new Date(awaiting_since)
-  if (Number.isNaN(desde.getTime())) return ''
-  const agora = new Date()
-  const minutos = Math.max(0, Math.floor((agora.getTime() - desde.getTime()) / 60000))
-  const hora = `${String(desde.getUTCHours()).padStart(2, '0')}:${String(
-    desde.getUTCMinutes(),
+  const since = new Date(awaiting_since)
+  if (Number.isNaN(since.getTime())) return ''
+  const now = new Date()
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60000))
+  const hour = `${String(since.getUTCHours()).padStart(2, '0')}:${String(
+    since.getUTCMinutes(),
   ).padStart(2, '0')}`
-  const idade =
-    minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h ${minutos % 60} min`
+  const age =
+    minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
   // Frase literal de ux.md §6 ("aguardando desde 14:06 · 48 min")
-  return `aguardando desde ${hora} · ${idade}`
+  return `aguardando desde ${hour} · ${age}`
 }

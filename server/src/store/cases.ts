@@ -43,13 +43,13 @@ export function nowIso(): string {
 /// Hora relativa para o campo `time` do FeedEntry (§7.3: string relativa).
 /// Relógio do server é legítimo aqui — API viva, não fixture (regra do mock
 /// nunca gera hora de máquina não se aplica: isto não é fixture).
-export function tempoRelativo(iso: string, agora = new Date()): string {
-  const minutos = Math.max(
+export function relativeTime(iso: string, now = new Date()): string {
+  const minutes = Math.max(
     0,
-    Math.floor((agora.getTime() - new Date(iso).getTime()) / 60000),
+    Math.floor((now.getTime() - new Date(iso).getTime()) / 60000),
   );
-  if (minutos < 60) return `${minutos} min`;
-  return `${Math.floor(minutos / 60)} h ${minutos % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 export function nextGeneration(db: Database): number {

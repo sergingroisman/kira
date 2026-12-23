@@ -40,7 +40,7 @@ export function Dossier({ loading, detail }: DossierProps) {
   if (!detail) {
     return (
       <div className={styles.body}>
-        <p className={styles.semDado}>— sem dossiê para este item</p>
+        <p className={styles.noData}>— sem dossiê para este item</p>
       </div>
     )
   }
@@ -77,10 +77,10 @@ export function Dossier({ loading, detail }: DossierProps) {
       <section className={styles.section}>
         <h3 className={styles.sectionTitle}>Trilha</h3>
         <ul className={styles.trail}>
-          {detail.trail.map((evento, idx) => (
+          {detail.trail.map((event, idx) => (
             <li key={idx} className={styles.trailRow}>
-              <span className={styles.trailHora}>{evento.hora}</span>
-              <span className={styles.trailEvento}>{evento.evento}</span>
+              <span className={styles.trailTime}>{event.hora}</span>
+              <span className={styles.trailEvent}>{event.evento}</span>
             </li>
           ))}
         </ul>
@@ -88,10 +88,10 @@ export function Dossier({ loading, detail }: DossierProps) {
 
       {/* Rodapé: `store · awaiting_approval` + copiar comando (§3.3) */}
       <footer className={styles.footer}>
-        <span className={styles.footerEstado}>store · awaiting_approval</span>
+        <span className={styles.footerState}>store · awaiting_approval</span>
         <button
           type="button"
-          className={styles.footerCopiar}
+          className={styles.footerCopy}
           onClick={() => {
             void navigator.clipboard.writeText(detail.command)
           }}

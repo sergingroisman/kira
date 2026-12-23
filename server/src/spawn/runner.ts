@@ -35,10 +35,10 @@ export async function runTriage(input: {
       },
     );
   } catch (cause) {
-    const motivo = cause instanceof Error ? cause.message : String(cause);
+    const reason = cause instanceof Error ? cause.message : String(cause);
     return {
       exitCode: -1,
-      error: `o binário kira não pôde ser spawnado: ${motivo}. verifique KIRA_BIN, rode "cargo build -p kira" e sincronize de novo.`,
+      error: `o binário kira não pôde ser spawnado: ${reason}. verifique KIRA_BIN, rode "cargo build -p kira" e sincronize de novo.`,
     };
   }
 

@@ -39,10 +39,10 @@ export function Feed({ onOpenPost }: FeedProps) {
 
   // F1: o composer sincroniza DE VERDADE — o texto vira caso no server (ponte
   // offline); a notice é honesta sobre o que aconteceu, erro tagado incluso.
-  const syncCase = (texto: string) => {
+  const syncCase = (text: string) => {
     setSending(true)
     setNotice(null)
-    void postProjectSync(texto)
+    void postProjectSync(text)
       .then((result) => {
         setNotice(
           result.status === 'ok'
@@ -129,7 +129,7 @@ export function Feed({ onOpenPost }: FeedProps) {
             <span className={styles.offlineDot} aria-hidden="true" />
             <div>
               <p className={styles.offlineTitle}>server offline</p>
-              <p className={styles.offlineIdade}>
+              <p className={styles.offlineAge}>
                 mostrando o último feed · {waitingSince(state.offlineSince)}
               </p>
             </div>
@@ -191,10 +191,10 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
         // P5: "N outros achados no arquivo" = total − itens mostrados;
         // DECIDIDO pelo dono: N=0 omite o fato (rodapé sem fato, não "—")
         if (entry.findings) {
-          const mostrados = entry.findings.items?.length ?? 0
-          const outros = entry.findings.total - mostrados
-          if (outros > 0) {
-            return `${outros} outro${outros !== 1 ? 's' : ''} achado${outros !== 1 ? 's' : ''} no arquivo`
+          const shown = entry.findings.items?.length ?? 0
+          const others = entry.findings.total - shown
+          if (others > 0) {
+            return `${others} outro${others !== 1 ? 's' : ''} achado${others !== 1 ? 's' : ''} no arquivo`
           }
         }
         return undefined
@@ -234,13 +234,13 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
         // P10: a data mora na evidência (detail); o fato leva só nº + situação.
         if (entry.goal) {
           const { done, total } = entry.goal.progress
-          let situacao = ''
+          let status = ''
           if (entry.goal.deadline) {
-            const fimDoDia = new Date(`${entry.goal.deadline}T23:59:59.999Z`)
-            const hoje = new Date()
-            situacao = fimDoDia.getTime() >= hoje.getTime() ? ' · no prazo' : ''
+            const endOfDay = new Date(`${entry.goal.deadline}T23:59:59.999Z`)
+            const today = new Date()
+            status = endOfDay.getTime() >= today.getTime() ? ' · no prazo' : ''
           }
-          return `${done} de ${total}${situacao}`
+          return `${done} de ${total}${status}`
         }
         return '—'
       case 'staging':
@@ -254,9 +254,9 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
         // P8: sources.length dinâmico (não "1 fonte" literal)
         // Fix: contar TODAS as fontes com capa, não só sources[0]
         if (entry.sources.length > 0) {
-          const comCapa = entry.sources.filter((s) => s.og_image !== null).length
+          const withCover = entry.sources.filter((s) => s.og_image !== null).length
           const n = entry.sources.length
-          return `${n} fonte${n !== 1 ? 's' : ''} · ${comCapa > 0 ? `${comCapa} link${comCapa !== 1 ? 's' : ''}` : 'sem capa na origem'}`
+          return `${n} fonte${n !== 1 ? 's' : ''} · ${withCover > 0 ? `${withCover} link${withCover !== 1 ? 's' : ''}` : 'sem capa na origem'}`
         }
         return '—'
       case 'diagnostics':

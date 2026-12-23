@@ -147,7 +147,7 @@ function BodyDiagnostics({ entry }: { entry: FeedEntry }) {
             <li key={idx} className={styles.diagRow}>
               <span className={styles.diagPath}>{anchor.text}</span>
               <span
-                className={`${styles.diagEstado} ${anchor.exists ? styles.diagOk : styles.diagFalta}`}
+                className={`${styles.diagState} ${anchor.exists ? styles.diagOk : styles.diagMissing}`}
               >
                 {anchor.exists ? 'existe' : 'não existe'}
               </span>
@@ -156,7 +156,7 @@ function BodyDiagnostics({ entry }: { entry: FeedEntry }) {
         </ul>
       ) : (
         !data.remediation && (
-          <p className={styles.diagVazio}>— sem âncora no texto do item</p>
+          <p className={styles.diagEmpty}>— sem âncora no texto do item</p>
         )
       )}
     </div>
@@ -225,7 +225,7 @@ function BodyAnswer({ entry }: { entry: FeedEntry }) {
   return (
     <div className={styles.bodyAnswer}>
       {/* Selo "gerada" — derivado de answer.generated (boolean), não substring */}
-      {entry.answer.generated && <span className={styles.seloGerada}>gerada</span>}
+      {entry.answer.generated && <span className={styles.generatedBadge}>gerada</span>}
 
       {/* Texto da resposta — vem de answer.text */}
       <p className={styles.answerText}>{entry.answer.text}</p>
@@ -381,13 +381,13 @@ function BodyStaging({ entry }: { entry: FeedEntry }) {
         <li key={page.path} className={styles.stagingItem}>
           <div className={styles.stagingHead}>
             <span className={styles.stagingPath}>{page.path}</span>
-            <span className={styles.seloStaging}>staging</span>
+            <span className={styles.stagingBadge}>staging</span>
           </div>
-          {page.trecho && <p className={styles.stagingTrecho}>{page.trecho}</p>}
+          {page.trecho && <p className={styles.stagingExcerpt}>{page.trecho}</p>}
           {page.ancoras && page.ancoras.length > 0 && (
-            <ul className={styles.stagingAncoras}>
-              {page.ancoras.map((ancora, idx) => (
-                <li key={idx}>{ancora}</li>
+            <ul className={styles.stagingAnchors}>
+              {page.ancoras.map((anchor, idx) => (
+                <li key={idx}>{anchor}</li>
               ))}
             </ul>
           )}
@@ -407,30 +407,30 @@ function BodyStaging({ entry }: { entry: FeedEntry }) {
  *   Sem campo, sem selo (dado ausente não se inventa).
  */
 function BodySource({ entry }: { entry: FeedEntry }) {
-  const fonte = entry.sources[0]
-  if (!fonte) return null
+  const primary = entry.sources[0]
+  if (!primary) return null
 
   // tile do domínio: inicial do host, derivada da URL — nunca hardcoded
-  let inicial = '·'
+  let initial = '·'
   try {
-    const host = new URL(fonte.url).hostname
-    if (host[0]) inicial = host[0].toUpperCase()
+    const host = new URL(primary.url).hostname
+    if (host[0]) initial = host[0].toUpperCase()
   } catch {
-    if (fonte.title[0]) inicial = fonte.title[0].toUpperCase()
+    if (primary.title[0]) initial = primary.title[0].toUpperCase()
   }
 
   return (
     <div className={styles.bodySource}>
       <div className={styles.sourceHead}>
         <span className={styles.domainTile} aria-hidden="true">
-          {inicial}
+          {initial}
         </span>
-        <a className={styles.sourceLink} href={fonte.url} target="_blank" rel="noreferrer">
-          {fonte.title}
+        <a className={styles.sourceLink} href={primary.url} target="_blank" rel="noreferrer">
+          {primary.title}
         </a>
       </div>
-      {fonte.og_image && (
-        <img className={styles.sourceCapa} src={fonte.og_image} alt={fonte.title} loading="lazy" />
+      {primary.og_image && (
+        <img className={styles.sourceCover} src={primary.og_image} alt={primary.title} loading="lazy" />
       )}
     </div>
   )

@@ -33,8 +33,8 @@ export const feedRoutes = (ctx: ServerContext) => {
   app.get("/api/feed/:id", (c) => {
     const entryId = c.req.param("id");
     const caseId = Number(entryId.replace(/^diagnostics-/, ""));
-    const caso = getCase(ctx.db, caseId);
-    if (!caso || Number.isNaN(caseId)) {
+    const caseRow = getCase(ctx.db, caseId);
+    if (!caseRow || Number.isNaN(caseId)) {
       return c.json({ error: `item ${entryId} não existe no store local.` }, 404);
     }
 
@@ -42,14 +42,14 @@ export const feedRoutes = (ctx: ServerContext) => {
       .query("SELECT * FROM feed_entries WHERE case_id = ?")
       .get(caseId) as FeedEntryRow | undefined;
 
-    const spawnDir = caso.report_path ? dirname(caso.report_path) : null;
+    const spawnDir = caseRow.report_path ? dirname(caseRow.report_path) : null;
     return c.json({
       // comando REAL que rodou — copiar copia, nunca executa (ADR-0004)
       command: spawnDir
-        ? `${ctx.binPath} triage --request ${join2(spawnDir, "request.json")} --report ${caso.report_path}`
+        ? `${ctx.binPath} triage --request ${join2(spawnDir, "request.json")} --report ${caseRow.report_path}`
         : "kira triage — comando indisponível (caso sem report)",
       effects: [
-        { kind: "disk", detail: caso.report_path ?? "report.json não gravado" },
+        { kind: "disk", detail: caseRow.report_path ?? "report.json não gravado" },
         { kind: "net", detail: "nenhuma" },
         { kind: "llm", detail: "nenhuma" },
       ],
