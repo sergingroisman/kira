@@ -13,15 +13,30 @@
  */
 
 import { CommandCopy } from '../components/CommandCopy'
+import { Skeleton } from '../components/Skeleton'
 import type { ItemDetail } from '../lib/api'
 import styles from './Dossier.module.css'
 
 type DossierProps = {
-  /** dossiê do item selecionado — já buscado pelo Column3 */
+  /** fetch em voo — skeleton da forma final (Pedra D: skeleton nunca spinner) */
+  loading: boolean
+  /** dossiê do item selecionado — já buscado pelo Column3; null carregado = "—" */
   detail: ItemDetail | null
 }
 
-export function Dossier({ detail }: DossierProps) {
+export function Dossier({ loading, detail }: DossierProps) {
+  if (loading) {
+    // Skeleton da forma final enquanto o fetch voa — "—" só é verdade depois
+    return (
+      <div className={styles.body}>
+        <Skeleton height={30} width="100%" />
+        <Skeleton height={14} width="40%" />
+        <Skeleton height={14} width="55%" />
+        <Skeleton height={14} width="35%" />
+      </div>
+    )
+  }
+
   if (!detail) {
     return (
       <div className={styles.body}>

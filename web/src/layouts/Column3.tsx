@@ -20,37 +20,40 @@ type Column3Props = {
   status: FeedStatus | null
   /** entrada selecionada — alimenta o cabeçalho §3.3 (tipo · idade) */
   entry: FeedEntry | null
+  /** origem do feed: o mock do dossiê só serve quando o feed INTEIRO é mock */
+  feedSource: 'api' | 'mock' | null
   /** aberto/fechado controlado pelo Shell — mantém ao trocar de item (§8.7) */
   open: boolean
   onOpen: () => void
   onClose: () => void
 }
 
-export function Column3({ status, entry, open, onOpen, onClose }: Column3Props) {
-  // Dossiê do item selecionado — GET /api/feed/:id (F0: fallback do mock)
-  const [detail, setDetail] = useState<ItemDetail | null>(null)
+/** dossiê carregado + PARA QUAL entrada (loading derivado: loadedFor ≠ entry.id) */
+type DossieEstado = { loadedFor: string | null; detail: ItemDetail | null }
+
+export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Column3Props) {
+  // Dossiê do item selecionado — GET /api/feed/:id (F0: mock quando o feed é mock)
+  const [dossie, setDossie] = useState<DossieEstado>({ loadedFor: null, detail: null })
+  const carregando = entry !== null && dossie.loadedFor !== entry.id
 
   useEffect(() => {
-    if (!entry) {
-      setDetail(null)
-      return
-    }
+    if (!entry) return
     let active = true
     const controller = new AbortController()
 
-    getItemDetail(entry.id, controller.signal)
+    getItemDetail(entry.id, controller.signal, { fallbackMock: feedSource === 'mock' })
       .then((data) => {
-        if (active) setDetail(data)
+        if (active) setDossie({ loadedFor: entry.id, detail: data })
       })
       .catch(() => {
-        if (active) setDetail(null)
+        if (active) setDossie({ loadedFor: entry.id, detail: null })
       })
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [entry])
+  }, [entry, feedSource])
 
   // Fallback sem API: não mostra 0 decorativo — mostra — com causa
   const callsUsed = status?.calls_used ?? null
@@ -122,10 +125,11 @@ export function Column3({ status, entry, open, onOpen, onClose }: Column3Props) 
             <span className={styles['rail-diamond']} aria-hidden="true" />
             {entry ? (
               <>
-                {/* tipo · idade vêm da ENTRADA; id · domínio do ItemDetail (ADR-0009) */}
-                <span>item {detail?.item_id ?? '—'}</span>
+                {/* tipo · idade vêm da ENTRADA; id · domínio do ItemDetail (ADR-0009);
+                    durante o carregamento, "—" — nunca o dossiê de outro item */}
+                <span>item {carregando ? '—' : dossie.detail?.item_id ?? '—'}</span>
                 <span>{bodyLabel[entry.kind]}</span>
-                {detail?.domain ? <span>{detail.domain}</span> : null}
+                {!carregando && dossie.detail?.domain ? <span>{dossie.detail.domain}</span> : null}
                 <span>{entry.time}</span>
               </>
             ) : (
@@ -143,7 +147,7 @@ export function Column3({ status, entry, open, onOpen, onClose }: Column3Props) 
           </header>
 
           <div className={styles['rail-content']}>
-            <Dossier detail={detail} />
+            <Dossier loading={carregando} detail={dossie.detail} />
           </div>
         </>
       )}

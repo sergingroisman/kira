@@ -85,6 +85,7 @@ function Shell() {
         <Column3
           status={data?.status ?? null}
           entry={selectedEntry}
+          feedSource={data?.source ?? null}
           open={railOpen}
           onOpen={() => setRailOpen(true)}
           onClose={() => setRailOpen(false)}

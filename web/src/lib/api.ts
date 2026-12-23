@@ -215,7 +215,8 @@ export async function getFeed(signal?: AbortSignal): Promise<FeedPayload> {
 
 export async function getItemDetail(
   itemId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { fallbackMock?: boolean }
 ): Promise<ItemDetail | null> {
   try {
     const response = await fetch(`/api/feed/${itemId}`, {
@@ -226,7 +227,9 @@ export async function getItemDetail(
     return (await response.json()) as ItemDetail
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
-    // Fallback para mock quando API não existe (F0)
+    // Mock SÓ quando o feed INTEIRO é mock (F0): com feed real, dossiê ausente
+    // é null ("—" na tela) — o dossiê de OUTRO item é evidência fantasma (judge E)
+    if (!options?.fallbackMock) return null
     const { mockItemDetail } = await import('./feed-mock')
     return mockItemDetail
   }
