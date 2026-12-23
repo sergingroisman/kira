@@ -130,7 +130,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
       caseId,
       kind: "diagnostics",
       title: primeiraLinha(text, caseId),
-      detail: `${relSpawn(ctx.stateDir, spawnDir)} · ${report.summary.found} de ${report.summary.findings} âncoras encontradas`,
+      detail: relSpawn(ctx.stateDir, spawnDir),
       time: tempoRelativo(nowIso()),
       state: "awaiting_approval",
       awaitingSince: nowIso(),

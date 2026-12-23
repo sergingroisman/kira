@@ -59,6 +59,9 @@ const labelByKind: Partial<Record<FeedKind, string>> = {
   staging: 'aguarda você',
   correction: 'aguarda aprovação',
   draft: 'aguarda revisão',
+  // ADR-0010/F1b: o caso Diagnostics espera VOCÊ revisar as âncoras — mesma
+  // leitura de §6 (pendência humana), decidida junto com o dono
+  diagnostics: 'aguarda você',
 }
 
 export function waitingLabel(kind: FeedKind, state: WaitingState): string {

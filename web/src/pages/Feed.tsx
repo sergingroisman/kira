@@ -11,7 +11,9 @@ import { Post } from '../components/Post'
 import { PromptField } from '../components/PromptField'
 import { Skeleton } from '../components/Skeleton'
 import type { FeedEntry, FeedPayload } from '../lib/api'
+import { postProjectSync } from '../lib/api'
 import { useFeedContext } from '../lib/feed-context'
+import { waitingSince } from '../lib/states'
 import styles from './Feed.module.css'
 
 const sources = [
@@ -28,11 +30,36 @@ type FeedProps = {
 export function Feed({ onOpenPost }: FeedProps) {
   const { state, retry } = useFeedContext()
   const [prompt, setPrompt] = useState('')
+  const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<ReactNode>(null)
   const [activeSources, setActiveSources] = useState<string[]>(['project'])
   const promptRef = useRef<HTMLInputElement>(null)
 
-  const data = state.status === 'ready' ? state.data : null
+  const data = state.status === 'ready' || state.status === 'offline' ? state.data : null
+
+  // F1: o composer sincroniza DE VERDADE — o texto vira caso no server (ponte
+  // offline); a notice é honesta sobre o que aconteceu, erro tagado incluso.
+  const sincronizar = (texto: string) => {
+    setSending(true)
+    setNotice(null)
+    void postProjectSync(texto)
+      .then((result) => {
+        setNotice(
+          result.status === 'ok'
+            ? `caso ${result.case_id} criado — triage offline concluído; o card entrou no Feed.`
+            : `caso ${result.case_id} criado com erro tagado: ${result.remediation}`,
+        )
+        setPrompt('')
+        retry() // refetch — o card novo aparece
+      })
+      .catch((cause: unknown) => {
+        const message = cause instanceof Error ? cause.message : 'falha desconhecida'
+        setNotice(
+          `não consegui sincronizar: ${message}. rode o server local (bun run dev:server) e tente de novo.`,
+        )
+      })
+      .finally(() => setSending(false))
+  }
 
   const toggleSource = (id: string) => {
     setActiveSources((current) =>
@@ -57,13 +84,12 @@ export function Feed({ onOpenPost }: FeedProps) {
 
       <PromptField
         value={prompt}
+        busy={sending}
         onChange={(value) => {
           setPrompt(value)
           setNotice(null)
         }}
-        onSubmit={() =>
-          setNotice('O Motor entra na fase F2 — nada foi enviado. O texto fica no campo.')
-        }
+        onSubmit={sincronizar}
         inputRef={promptRef}
         notice={notice}
         placeholder="Descreva seu bug, cole um trecho de código ou aponte um item do board…"
@@ -96,6 +122,23 @@ export function Feed({ onOpenPost }: FeedProps) {
           </>
         }
       />
+
+      {state.status === 'offline' ? (
+        <Card tone="wait">
+          <div className={styles.offline} role="alert">
+            <span className={styles.offlineDot} aria-hidden="true" />
+            <div>
+              <p className={styles.offlineTitle}>server offline</p>
+              <p className={styles.offlineIdade}>
+                mostrando o último feed · {waitingSince(state.offlineSince)}
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={retry}>
+              Tentar de novo
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {state.status === 'loading' ? (
         <div className={styles.strip}>
@@ -216,6 +259,15 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
           return `${n} fonte${n !== 1 ? 's' : ''} · ${comCapa > 0 ? `${comCapa} link${comCapa !== 1 ? 's' : ''}` : 'sem capa na origem'}`
         }
         return '—'
+      case 'diagnostics':
+        // ADR-0010: fato = âncoras encontradas (o detail carrega o caminho do
+        // report — dedup P10). Sem âncora nenhuma, o remediation governa e o
+        // fato fica de fora (precedente P5: contagem só com número real)
+        if (entry.diagnostics && entry.diagnostics.summary.findings > 0) {
+          const s = entry.diagnostics.summary
+          return `${s.found} de ${s.findings} âncora${s.findings !== 1 ? 's' : ''} encontrada${s.found !== 1 ? 's' : ''}`
+        }
+        return undefined
       default:
         return '—'
     }
@@ -239,6 +291,8 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
         return 'promover'
       case 'source':
         return 'abrir na fonte ↗'
+      case 'diagnostics':
+        return 'abrir dossiê'
       default:
         return undefined
     }

@@ -114,11 +114,53 @@ function PostBody({ entry }: { entry: FeedEntry }) {
     case 'source':
       return <BodySource entry={entry} />
     case 'diagnostics':
-      // ADR-0010: corpo desenhado na F1b — F1a entrega contrato + server
-      return <p className={styles.placeholder}>Corpo diagnostics — F1b</p>
+      return <BodyDiagnostics entry={entry} />
     default:
       return null
   }
+}
+
+/**
+ * BodyDiagnostics — âncoras de evidência do triage (ADR-0010).
+ *
+ * Origem:
+ * - Shape 1:1 do report R0b1: path·linha · existe/não existe; remediation em erro.
+ * - Desenho mínimo na linguagem dos 8 corpos (ADR-0010: nota pro Kombai).
+ * - ADR-0004: leitura pura — âncora NÃO é link nem executa.
+ */
+function BodyDiagnostics({ entry }: { entry: FeedEntry }) {
+  if (!entry.diagnostics) return null
+  const data = entry.diagnostics
+
+  return (
+    <div className={styles.bodyDiagnostics}>
+      {/* erro tagado — remediation acionável antes de tudo (persona §3) */}
+      {data.remediation && (
+        <p className={styles.diagRemediation} role="alert">
+          {data.remediation}
+        </p>
+      )}
+
+      {data.anchors.length > 0 ? (
+        <ul className={styles.diagList}>
+          {data.anchors.map((anchor, idx) => (
+            <li key={idx} className={styles.diagRow}>
+              <span className={styles.diagPath}>{anchor.text}</span>
+              <span
+                className={`${styles.diagEstado} ${anchor.exists ? styles.diagOk : styles.diagFalta}`}
+              >
+                {anchor.exists ? 'existe' : 'não existe'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !data.remediation && (
+          <p className={styles.diagVazio}>— sem âncora no texto do item</p>
+        )
+      )}
+    </div>
+  )
 }
 
 /**

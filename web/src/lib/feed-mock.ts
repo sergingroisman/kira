@@ -292,6 +292,28 @@ export const mockFeedAlt: FeedPayload = {
         ],
       },
     },
+    // 10. ADR-0010 (F1b): prova do corpo diagnostics — âncora existe/não existe
+    {
+      id: 'diagnostics-alt',
+      kind: 'diagnostics',
+      title: 'bug no src/main.rs:10 e src/lib.rs ausente no retry',
+      detail: '.kira/spawn/1',
+      time: '5 min',
+      state: 'awaiting_approval',
+      awaiting_since: '2026-12-23T14:22:00Z',
+      sources: [
+        { url: 'src/main.rs:10', title: 'src/main.rs:10', og_image: null },
+        { url: 'src/lib.rs', title: 'src/lib.rs', og_image: null },
+      ],
+      diagnostics: {
+        case_id: 9001,
+        anchors: [
+          { kind: 'evidence', path: 'src/main.rs', line: 10, exists: true, text: 'src/main.rs:10' },
+          { kind: 'evidence', path: 'src/lib.rs', line: null, exists: false, text: 'src/lib.rs' },
+        ],
+        summary: { findings: 2, found: 1, not_found: 1 },
+      },
+    },
   ],
 }
 

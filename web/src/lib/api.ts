@@ -212,6 +212,34 @@ export type FeedPayload = {
 
 // ---------- API ----------
 
+/// POST /api/project/sync — ponte offline (F1): o texto vira caso; o id nasce
+/// no server (Ajuste 2 do dono). repo_root é OPCIONAL — sem a tela Projeto
+/// (§7.1 parcial) o web não tem o caminho; o bin cai no cwd do server.
+export type SyncResult = {
+  case_id: number
+  status: 'ok' | 'error'
+  remediation?: string
+}
+
+export async function postProjectSync(text: string, repoRoot?: string): Promise<SyncResult> {
+  const response = await fetch('/api/project/sync', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(repoRoot ? { text, repo_root: repoRoot } : { text }),
+  })
+  const body = (await response.json().catch(() => null)) as
+    | (SyncResult & { error?: string })
+    | { error: string }
+    | null
+  if (!response.ok) {
+    throw new Error(body && 'error' in body ? body.error : `HTTP ${response.status}`)
+  }
+  if (!body || !('case_id' in body)) {
+    throw new Error('o server respondeu sem case_id — verifique a versão do kira server.')
+  }
+  return body
+}
+
 export async function getFeed(signal?: AbortSignal): Promise<FeedPayload> {
   try {
     const response = await fetch('/api/feed', {

@@ -195,6 +195,67 @@
   font-style: italic;
 }
 
+/* BodyDiagnostics — âncoras do triage (ADR-0010) */
+.bodyDiagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diagRemediation {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--warn);
+  background: var(--warn-bg);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.diagList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diagRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.diagPath {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagEstado {
+  font-size: var(--text-xs);
+  flex-shrink: 0;
+}
+
+.diagOk {
+  color: var(--ok);
+}
+
+.diagFalta {
+  color: var(--fg-muted);
+}
+
+.diagVazio {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+}
+
 /* BodyCorrection — rádio com sugerido */
 .bodyCorrection {
   display: flex;
