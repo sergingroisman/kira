@@ -72,12 +72,13 @@ export const mockFeed: FeedPayload = {
       ],
     },
     // 3. Achados (com conversa inline PromptField)
-    // P10: título é rótulo (sem número), número vai na evidência
+    // DECIDIDO pelo dono (unidade do 42): total = achados — "8 de 42" mora no
+    // título; "pacotes escaneados" é escopo do scan e mora na evidência, não aqui.
     {
       id: 'findings-1',
       kind: 'findings',
-      title: 'Achados críticos em pacotes',
-      detail: '.kira/findings.json · dotnet · 8 de 42 críticos · 3 transitivos',
+      title: '8 de 42 achados críticos',
+      detail: '.kira/findings.json · dotnet · 3 transitivos',
       time: '3 h',
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T14:46:00Z',
@@ -114,7 +115,8 @@ export const mockFeed: FeedPayload = {
     {
       id: 'answer-1',
       kind: 'answer',
-      title: 'Causa do 4821, com 3 fontes',
+      // P10: "3 fontes" saiu do título — o número já está no fato do rodapé
+      title: 'Causa do 4821',
       detail: 'qwen3.5:4b · chamada 3 de 50',
       time: '2 min',
       state: 'ok',

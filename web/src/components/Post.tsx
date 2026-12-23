@@ -165,9 +165,10 @@ function BodyAnswer({ entry }: { entry: FeedEntry }) {
           {entry.sources.map((source, idx) => (
             <li key={idx} className={styles.sourceItem}>
               <span className={styles.sourceTitle}>{source.title}</span>
-              <span className={styles.sourceMeta}>
-                {source.type ?? 'wiki'}
-              </span>
+              {/* Sem tipo declarado → rótulo omitido; nunca inventar 'wiki' */}
+              {source.type ? (
+                <span className={styles.sourceMeta}>{source.type}</span>
+              ) : null}
             </li>
           ))}
         </ul>

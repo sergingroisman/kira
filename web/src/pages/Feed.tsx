@@ -135,10 +135,12 @@ function FeedContent({ data }: FeedContentProps) {
   const entries = data.entries
 
   // Calcula footerFact dos dados (fatos calculados, nunca hardcoded — regra Hermes)
-  const getFooterFact = (entry: FeedEntry): string => {
+  // undefined = sem fato no rodapé (Card omite a linha inteira, nunca "—")
+  const getFooterFact = (entry: FeedEntry): string | undefined => {
     switch (entry.kind) {
       case 'findings':
-        // P5: "N outros achados no arquivo" = total − itens mostrados
+        // P5: "N outros achados no arquivo" = total − itens mostrados;
+        // DECIDIDO pelo dono: N=0 omite o fato (rodapé sem fato, não "—")
         if (entry.findings) {
           const mostrados = entry.findings.items?.length ?? 0
           const outros = entry.findings.total - mostrados
@@ -146,7 +148,7 @@ function FeedContent({ data }: FeedContentProps) {
             return `${outros} outro${outros !== 1 ? 's' : ''} achado${outros !== 1 ? 's' : ''} no arquivo`
           }
         }
-        return '—'
+        return undefined
       case 'answer':
         if (entry.answer) {
           // P1: Intl compact com 'long' produz "8,4 mil" (não "8,4")
@@ -178,18 +180,18 @@ function FeedContent({ data }: FeedContentProps) {
         }
         return '—'
       case 'goal':
-        // P2: prazo em UTC + derivar "no prazo"
+        // P2: comparar com o FIM do dia do prazo (23:59:59.999Z) — 00:00Z
+        // sumia com o "no prazo" depois das 21h BRT da véspera.
+        // P10: a data mora na evidência (detail); o fato leva só nº + situação.
         if (entry.goal) {
           const { done, total } = entry.goal.progress
-          let prazo = ''
+          let situacao = ''
           if (entry.goal.deadline) {
-            const dataUTC = new Date(entry.goal.deadline)
-            const dataFormatada = dataUTC.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+            const fimDoDia = new Date(`${entry.goal.deadline}T23:59:59.999Z`)
             const hoje = new Date()
-            const noPrazo = dataUTC.getTime() >= hoje.getTime()
-            prazo = ` · ${dataFormatada}${noPrazo ? ' · no prazo' : ''}`
+            situacao = fimDoDia.getTime() >= hoje.getTime() ? ' · no prazo' : ''
           }
-          return `${done} de ${total}${prazo}`
+          return `${done} de ${total}${situacao}`
         }
         return '—'
       case 'staging':
@@ -201,10 +203,11 @@ function FeedContent({ data }: FeedContentProps) {
         return '—'
       case 'source':
         // P8: sources.length dinâmico (não "1 fonte" literal)
+        // Fix: contar TODAS as fontes com capa, não só sources[0]
         if (entry.sources.length > 0) {
-          const hasOg = entry.sources[0].og_image !== null
+          const comCapa = entry.sources.filter((s) => s.og_image !== null).length
           const n = entry.sources.length
-          return `${n} fonte${n !== 1 ? 's' : ''} · ${hasOg ? '1 link' : 'sem capa na origem'}`
+          return `${n} fonte${n !== 1 ? 's' : ''} · ${comCapa > 0 ? `${comCapa} link${comCapa !== 1 ? 's' : ''}` : 'sem capa na origem'}`
         }
         return '—'
       default:
