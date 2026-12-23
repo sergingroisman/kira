@@ -181,9 +181,275 @@
   font-size: var(--text-xs);
 }
 
-/* Placeholder para corpos C2 */
-.placeholder {
+/* Placeholder removido — C2 implementou os 6 corpos restantes */
+
+/* BodyCorrection — rádio com sugerido */
+.bodyCorrection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.correctionOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  font-style: italic;
+  color: var(--fg-default);
+  cursor: pointer;
+}
+
+.correctionOption input[type='radio'] {
+  accent-color: var(--color-yellow-deep);
+}
+
+.correctionText {
+  flex: 1;
+}
+
+.correctionTag {
+  font-size: var(--text-micro);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--warn);
+  background: var(--warn-bg);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+/* BodyApproval — comando em cerca pontilhada + efeitos um por linha */
+.bodyApproval {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.effectsList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.effectItem {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.effectKind {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  min-width: 34px;
+}
+
+.effectDetail {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-soft);
+}
+
+/* BodyDraft — arquivo por linha: caminho, +/−, barra de proporção */
+.diffList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diffRow {
+  display: grid;
+  grid-template-columns: 1fr auto auto 80px;
+  gap: 10px;
+  align-items: center;
+}
+
+.diffPath {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diffAdd {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ok);
+}
+
+.diffDel {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.diffBar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-bg);
+  overflow: hidden;
+}
+
+.diffBarAdd {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  border-radius: var(--radius-pill);
+}
+
+/* BodyGoal — trilho de progresso (o nº mora no fato do rodapé) */
+.goalTrack {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--border-row);
+  overflow: hidden;
+}
+
+.goalFill {
+  height: 100%;
+  background: var(--ok);
+  border-radius: var(--radius-pill);
+}
+
+/* BodyStaging — caminho + selo + trecho + âncoras */
+.stagingList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stagingItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.stagingItem + .stagingItem {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.stagingHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stagingPath {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+}
+
+.seloStaging {
+  font-size: var(--text-micro);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+  background: var(--surface-tint);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.stagingTrecho {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--fg-soft);
+}
+
+.stagingAncoras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stagingAncoras li {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+/* BodySource — tile do domínio + título linkado + capa 16:9 */
+.bodySource {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sourceHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.domainTile {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint);
+  color: var(--fg-default);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sourceLink {
+  color: var(--fg-default);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.sourceLink:hover {
+  text-decoration-color: var(--color-yellow-deep);
+}
+
+.sourceCapa {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Pílula de espera — dot laranja 5px com anel de tinta + rótulo âmbar */
+.actions {
+  display: flex;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+
+.pillDot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-orange);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
 }

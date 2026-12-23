@@ -8,9 +8,11 @@
  * - Legado: Feed.tsx antigo tinha lista hardcoded — agora delega para Body*.
  */
 
+import { useState } from 'react'
 import type { FeedEntry } from '../lib/api'
 import { Icon } from './Icon'
 import { Card } from './Card'
+import { CommandCopy } from './CommandCopy'
 import { PromptField } from './PromptField'
 import styles from './Post.module.css'
 
@@ -39,6 +41,13 @@ const stateTone: Record<FeedEntry['state'], 'crit' | 'wait' | 'done' | 'neutral'
   awaiting_review: 'wait',
   ok: 'done',
   failed: 'crit',
+}
+
+// Rótulo da pílula de espera (ux.md §6): estado de card em idioma humano
+const esperaRotulo: Record<'awaiting_human' | 'awaiting_approval' | 'awaiting_review', string> = {
+  awaiting_human: 'aguarda você',
+  awaiting_approval: 'aguarda aprovação',
+  awaiting_review: 'aguarda revisão',
 }
 
 export function Post({ entry, footerFact, footerVerb }: PostProps) {
@@ -74,6 +83,19 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
             {/* Corpo delegado — C1 implementa findings/answer, C2 implementa o resto */}
             <PostBody entry={entry} />
           </Card>
+
+          {/* Pílula de espera — dot laranja 5px com anel de tinta + rótulo âmbar
+              (ux.md §4 item 5 / pedra C item 4; contraste ≥4,5:1 auditado na Pedra D — P11) */}
+          {(entry.state === 'awaiting_human' ||
+            entry.state === 'awaiting_approval' ||
+            entry.state === 'awaiting_review') && (
+            <div className={styles.actions}>
+              <span className={styles.pill}>
+                <span className={styles.pillDot} aria-hidden="true" />
+                {esperaRotulo[entry.state]}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Hora relativa à direita */}
@@ -87,7 +109,7 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
 
 /**
  * PostBody — delega para o componente específico do kind.
- * C1 implementa: findings, answer
+ * C1 implementou: findings, answer
  * C2 implementa: correction, approval, draft, goal, staging, source
  */
 function PostBody({ entry }: { entry: FeedEntry }) {
@@ -96,9 +118,20 @@ function PostBody({ entry }: { entry: FeedEntry }) {
       return <BodyFindings entry={entry} />
     case 'answer':
       return <BodyAnswer entry={entry} />
+    case 'correction':
+      return <BodyCorrection entry={entry} />
+    case 'approval':
+      return <BodyApproval entry={entry} />
+    case 'draft':
+      return <BodyDraft entry={entry} />
+    case 'goal':
+      return <BodyGoal entry={entry} />
+    case 'staging':
+      return <BodyStaging entry={entry} />
+    case 'source':
+      return <BodySource entry={entry} />
     default:
-      // C2 implementa os outros 6 corpos
-      return <p className={styles.placeholder}>Corpo {entry.kind} — Pedra C2</p>
+      return null
   }
 }
 
@@ -172,6 +205,194 @@ function BodyAnswer({ entry }: { entry: FeedEntry }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/**
+ * BodyCorrection — três opções com rádio; a primeira marcada `sugerido` (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): rádio com `sugerido` na correção.
+ * - ADR-0004: card não executa — seleção é estado local; o voto real sai pelo
+ *   verbo "registrar voto" (POST /correction/vote entra em F2).
+ */
+function BodyCorrection({ entry }: { entry: FeedEntry }) {
+  const options = entry.correction?.options ?? []
+  // Sem `suggested` declarado, a seleção inicial é a primeira opção (índice 0)
+  const sugerido = Math.max(options.findIndex((op) => op.suggested), 0)
+  const [voto, setVoto] = useState(sugerido)
+  if (options.length === 0) return null
+
+  return (
+    <div className={styles.bodyCorrection} role="radiogroup" aria-label="Opções de correção">
+      {options.map((op, idx) => (
+        <label key={idx} className={styles.correctionOption}>
+          <input
+            type="radio"
+            name={`correction-${entry.id}`}
+            checked={voto === idx}
+            onChange={() => setVoto(idx)}
+          />
+          <span className={styles.correctionText}>{op.text}</span>
+          {op.suggested && <span className={styles.correctionTag}>sugerido</span>}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * BodyApproval — comando em cerca pontilhada + efeitos disco · rede · llm (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): escrita = comando em cerca + efeitos.
+ * - ADR-0004/0008: leitura livre — CommandCopy copia, nunca executa.
+ */
+function BodyApproval({ entry }: { entry: FeedEntry }) {
+  if (!entry.approval) return null
+
+  return (
+    <div className={styles.bodyApproval}>
+      <CommandCopy command={entry.approval.command} />
+      <ul className={styles.effectsList}>
+        {entry.approval.effects.map((fx, idx) => (
+          <li key={idx} className={styles.effectItem}>
+            <span className={styles.effectKind}>{fx.kind}</span>
+            <span className={styles.effectDetail}>{fx.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * BodyDraft — arquivo por linha: caminho, +/−, barra de proporção (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): rascunho com diff stats.
+ * - P6 (dono): remoções existem no contrato e entram na barra de proporção,
+ *   mas NÃO entram no fato do rodapé (só adições).
+ */
+function BodyDraft({ entry }: { entry: FeedEntry }) {
+  if (!entry.draft) return null
+
+  return (
+    <ul className={styles.diffList}>
+      {entry.draft.files.map((file) => {
+        const mudancas = file.additions + file.deletions
+        const pctAdd = mudancas > 0 ? (file.additions / mudancas) * 100 : 100
+        return (
+          <li key={file.path} className={styles.diffRow}>
+            <span className={styles.diffPath}>{file.path}</span>
+            <span className={styles.diffAdd}>+{file.additions}</span>
+            <span className={styles.diffDel}>−{file.deletions}</span>
+            <span className={styles.diffBar} aria-hidden="true">
+              <span className={styles.diffBarAdd} style={{ width: `${pctAdd}%` }} />
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * BodyGoal — trilho de progresso (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): meta com trilho e `n de m` — o NÚMERO mora no fato do
+ *   rodapé ("7 de 11 · no prazo", decisão P10/P2); o corpo mostra só o trilho,
+ *   com `n de m` acessível via aria (nada repetido na tela).
+ */
+function BodyGoal({ entry }: { entry: FeedEntry }) {
+  if (!entry.goal) return null
+  const { done, total } = entry.goal.progress
+  const pct = total > 0 ? Math.min((done / total) * 100, 100) : 0
+
+  return (
+    <div
+      className={styles.goalTrack}
+      role="progressbar"
+      aria-valuenow={done}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-label={`${done} de ${total}`}
+    >
+      <div className={styles.goalFill} style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+/**
+ * BodyStaging — página candidata: caminho, selo `staging`, trecho, âncoras (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): staging com selo.
+ * - ADR-0008: trecho/âncoras são OPCIONAIS no contrato — ausente fica omitido,
+ *   nunca inventado.
+ */
+function BodyStaging({ entry }: { entry: FeedEntry }) {
+  if (!entry.staging) return null
+
+  return (
+    <ul className={styles.stagingList}>
+      {entry.staging.pages.map((page) => (
+        <li key={page.path} className={styles.stagingItem}>
+          <div className={styles.stagingHead}>
+            <span className={styles.stagingPath}>{page.path}</span>
+            <span className={styles.seloStaging}>staging</span>
+          </div>
+          {page.trecho && <p className={styles.stagingTrecho}>{page.trecho}</p>}
+          {page.ancoras && page.ancoras.length > 0 && (
+            <ul className={styles.stagingAncoras}>
+              {page.ancoras.map((ancora, idx) => (
+                <li key={idx}>{ancora}</li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * BodySource — tile do domínio (inicial em mono), título linkado, capa 16:9 (ux.md §5).
+ *
+ * Origem:
+ * - Design (ux.md §5): fonte com tile + título linkado + capa quando há OG image.
+ * - O selo `gerada` do desenho fica PENDENTE: não existe campo no contrato e
+ *   derivar de substring da evidência é o anti-padrão que o P9 refutou.
+ *   Sem campo, sem selo (dado ausente não se inventa).
+ */
+function BodySource({ entry }: { entry: FeedEntry }) {
+  const fonte = entry.sources[0]
+  if (!fonte) return null
+
+  // tile do domínio: inicial do host, derivada da URL — nunca hardcoded
+  let inicial = '·'
+  try {
+    const host = new URL(fonte.url).hostname
+    if (host[0]) inicial = host[0].toUpperCase()
+  } catch {
+    if (fonte.title[0]) inicial = fonte.title[0].toUpperCase()
+  }
+
+  return (
+    <div className={styles.bodySource}>
+      <div className={styles.sourceHead}>
+        <span className={styles.domainTile} aria-hidden="true">
+          {inicial}
+        </span>
+        <a className={styles.sourceLink} href={fonte.url} target="_blank" rel="noreferrer">
+          {fonte.title}
+        </a>
+      </div>
+      {fonte.og_image && (
+        <img className={styles.sourceCapa} src={fonte.og_image} alt={fonte.title} loading="lazy" />
       )}
     </div>
   )

@@ -69,6 +69,18 @@ export type CorrectionData = {
   options: Array<{ text: string; suggested?: boolean }>
 }
 
+/** ADR-0008: extensão opcional do §7.3 — o card de escrita (ux.md §5) mostra
+ * o comando em cerca pontilhada + efeitos, que antes só existiam no ItemDetail. */
+export type ApprovalData = {
+  /** comando pendente de aprovação humana — mostrado em cerca, nunca executado (ADR-0004) */
+  command: string
+  /** efeitos declarados da escrita: disco · rede · llm, um por linha */
+  effects: Array<{
+    kind: 'disk' | 'net' | 'llm'
+    detail: string
+  }>
+}
+
 export type DraftData = {
   files: Array<{
     path: string
@@ -86,7 +98,8 @@ export type GoalData = {
 }
 
 export type StagingData = {
-  pages: Array<{ path: string }>
+  /** ADR-0008: trecho/âncoras opcionais — desenho §5 exige selo + trecho + âncoras */
+  pages: Array<{ path: string; trecho?: string; ancoras?: string[] }>
 }
 
 export type AnswerData = {
@@ -111,6 +124,8 @@ export type FeedEntry = {
   /** Dados estruturados por kind — fatos do rodapé derivam daqui */
   findings?: FindingsData
   correction?: CorrectionData
+  /** ADR-0008: dados da escrita pendente (comando + efeitos) para o card §5 */
+  approval?: ApprovalData
   draft?: DraftData
   goal?: GoalData
   staging?: StagingData

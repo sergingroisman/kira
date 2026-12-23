@@ -177,9 +177,18 @@ export const mockFeed: FeedPayload = {
       awaiting_since: '2026-12-23T13:53:00Z',
       sources: [],
       staging: {
+        // ADR-0008: trecho/âncoras opcionais preenchidos — ausente ficaria omitido
         pages: [
-          { path: 'bugs/ado-timeout.md' },
-          { path: 'padroes.md' },
+          {
+            path: 'bugs/ado-timeout.md',
+            trecho: 'O timeout do ADO acontece no retry porque o token é montado antes do refresh.',
+            ancoras: ['src/ado/client.rs:118', 'chamada 11 de 50'],
+          },
+          {
+            path: 'padroes.md',
+            trecho: 'Erro acionável sempre carrega remediation — sem remediation não é acionável.',
+            ancoras: ['src/report.rs'],
+          },
         ],
       },
     },
@@ -193,6 +202,15 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_approval',
       awaiting_since: '2026-12-23T14:05:00Z',
       sources: [],
+      // ADR-0008: dados da escrita no PRÓPRIO card (antes só no ItemDetail)
+      approval: {
+        command: 'kira approve 4821',
+        effects: [
+          { kind: 'disk', detail: '.kira/wiki/bugs/4821.md' },
+          { kind: 'net', detail: 'nenhuma' },
+          { kind: 'llm', detail: 'nenhuma' },
+        ],
+      },
     },
   ],
 }
