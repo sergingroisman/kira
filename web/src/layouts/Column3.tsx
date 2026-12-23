@@ -147,7 +147,9 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
           </header>
 
           <div className={styles['rail-content']}>
-            <Dossier loading={carregando} detail={dossie.detail} />
+            {/* Sem entrada, dossiê NENHUM — dossiê de item anterior é evidência
+                fantasma (judge E; causa-raiz do estado morto fica para a F1) */}
+            {entry ? <Dossier loading={carregando} detail={dossie.detail} /> : null}
           </div>
         </>
       )}
