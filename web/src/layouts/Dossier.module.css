@@ -1,0 +1,146 @@
+/*
+ * Dossier — corpo do dossiê da coluna 3 aberta (ux.md §3.3).
+ */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.semDado {
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+  margin: 0;
+}
+
+/* efeitos — disco · rede · llm, um por linha (§3.3) */
+.effects {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.effect {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.effectKind {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  min-width: 34px;
+}
+
+.effectDetail {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-soft);
+}
+
+/* seções — Fontes · Trilha */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.sectionTitle {
+  font-size: var(--text-micro);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+  margin: 0;
+  font-weight: 500;
+}
+
+.sources {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sourceTitle {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+}
+
+.sourceMeta {
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+}
+
+.trail {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.trailRow {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.trailHora {
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+}
+
+.trailEvento {
+  color: var(--fg-soft);
+}
+
+/* rodapé — `store · awaiting_approval` + copiar comando (§3.3) */
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.footerEstado {
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--fg-muted);
+}
+
+.footerCopiar {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+}
+
+.footerCopiar:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-yellow-deep);
+  text-underline-offset: 3px;
+}

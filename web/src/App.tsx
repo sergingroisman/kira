@@ -40,8 +40,14 @@ export default function App() {
 
 function Shell() {
   const [active, setActive] = useState('feed')
+  // Dossiê: seleção + aberto/fechado em memória por sessão (§8.7) —
+  // escolher um post abre; × fecha; trocar de item mantém aberto
+  const [railOpen, setRailOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const { state } = useFeedContext()
   const data = state.status === 'ready' ? state.data : null
+  const selectedEntry =
+    data?.entries.find((entry) => entry.id === selectedId) ?? null
 
   // Contagens só com número real (ux.md §3.1)
   // outputs vazio por enquanto — Feed e Wiki já estão no menu primário com contagem
@@ -61,7 +67,10 @@ function Shell() {
       }
       feed={
         active === 'feed' ? (
-          <Feed />
+          <Feed onOpenPost={(id) => {
+            setSelectedId(id)
+            setRailOpen(true)
+          }} />
         ) : (
           <div className={styles.placeholder}>
             <EmptyState
@@ -72,7 +81,15 @@ function Shell() {
           </div>
         )
       }
-      rail={<Column3 status={data?.status ?? null} />}
+      rail={
+        <Column3
+          status={data?.status ?? null}
+          entry={selectedEntry}
+          open={railOpen}
+          onOpen={() => setRailOpen(true)}
+          onClose={() => setRailOpen(false)}
+        />
+      }
     />
   )
 }

@@ -8,18 +8,49 @@
  * - Design (ux.md §8.7): persistência em memória por sessão (não localStorage).
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Mascot } from '../brand/Mascot'
 import { Icon } from '../components/Icon'
-import type { FeedStatus } from '../lib/api'
+import { bodyLabel } from '../lib/states'
+import { getItemDetail, type FeedEntry, type FeedStatus, type ItemDetail } from '../lib/api'
+import { Dossier } from './Dossier'
 import styles from './Column3.module.css'
 
 type Column3Props = {
   status: FeedStatus | null
+  /** entrada selecionada — alimenta o cabeçalho §3.3 (tipo · idade) */
+  entry: FeedEntry | null
+  /** aberto/fechado controlado pelo Shell — mantém ao trocar de item (§8.7) */
+  open: boolean
+  onOpen: () => void
+  onClose: () => void
 }
 
-export function Column3({ status }: Column3Props) {
-  const [open, setOpen] = useState(false)
+export function Column3({ status, entry, open, onOpen, onClose }: Column3Props) {
+  // Dossiê do item selecionado — GET /api/feed/:id (F0: fallback do mock)
+  const [detail, setDetail] = useState<ItemDetail | null>(null)
+
+  useEffect(() => {
+    if (!entry) {
+      setDetail(null)
+      return
+    }
+    let active = true
+    const controller = new AbortController()
+
+    getItemDetail(entry.id, controller.signal)
+      .then((data) => {
+        if (active) setDetail(data)
+      })
+      .catch(() => {
+        if (active) setDetail(null)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [entry])
 
   // Fallback sem API: não mostra 0 decorativo — mostra — com causa
   const callsUsed = status?.calls_used ?? null
@@ -61,7 +92,7 @@ export function Column3({ status }: Column3Props) {
           <button
             type="button"
             className={styles['rail-toggle']}
-            onClick={() => setOpen(true)}
+            onClick={onOpen}
             aria-label="Abrir a coluna de estado"
             title="Abrir a coluna de estado"
           >
@@ -77,7 +108,7 @@ export function Column3({ status }: Column3Props) {
           <button
             type="button"
             className={styles['rail-toggle']}
-            onClick={() => setOpen(true)}
+            onClick={onOpen}
             aria-label="Abrir a coluna de estado"
             title="Abrir a coluna de estado"
           >
@@ -88,15 +119,23 @@ export function Column3({ status }: Column3Props) {
         // Coluna aberta (440px) — ux.md §3.3
         <>
           <header className={styles['rail-header']}>
-            <span className={styles['rail-diamond']} />
-            <span>item 4821</span>
-            <span>escrita</span>
-            <span>Azure.DevOps</span>
-            <span>48 min</span>
+            <span className={styles['rail-diamond']} aria-hidden="true" />
+            {entry ? (
+              <>
+                {/* tipo · idade vêm da ENTRADA; id · domínio do ItemDetail (ADR-0009) */}
+                <span>item {detail?.item_id ?? '—'}</span>
+                <span>{bodyLabel[entry.kind]}</span>
+                {detail?.domain ? <span>{detail.domain}</span> : null}
+                <span>{entry.time}</span>
+              </>
+            ) : (
+              // dossiê aberto sem item escolhido: — com a causa, nunca dado inventado
+              <span>— escolha um post para abrir o dossiê</span>
+            )}
             <button
               type="button"
               className={styles['rail-close']}
-              onClick={() => setOpen(false)}
+              onClick={onClose}
               aria-label="Fechar a coluna de estado"
             >
               ×
@@ -104,9 +143,7 @@ export function Column3({ status }: Column3Props) {
           </header>
 
           <div className={styles['rail-content']}>
-            {/* Dossiê — provisório, Pedra E implementa completo */}
-            <p>Coluna de estado (dossiê)</p>
-            <p>Pedra E implementa: comando, efeitos, fontes, trilha</p>
+            <Dossier detail={detail} />
           </div>
         </>
       )}

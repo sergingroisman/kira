@@ -133,6 +133,10 @@ export type FeedEntry = {
 }
 
 export type ItemDetail = {
+  /** ADR-0009: id do item do cabeçalho §3.3 (ex.: "4821" — a UI compõe "item 4821") */
+  item_id?: string
+  /** ADR-0009: domínio do item do cabeçalho §3.3 (ex.: "Azure.DevOps") */
+  domain?: string
   /** comando a copiar (ex: "kira approve 4821") */
   command: string
   /** efeitos declarados: disk/net/llm */

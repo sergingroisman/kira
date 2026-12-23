@@ -22,16 +22,21 @@ type PostProps = {
   entry: FeedEntry
   footerFact?: string
   footerVerb?: string
+  /** escolher o post abre o dossiê (§3.3); teclado/hover = §8 pendência do desenho */
+  onSelect?: () => void
 }
 
 // Mapeia state → tom e rótulos de espera: importados de lib/states.ts (Pedra D)
 
-export function Post({ entry, footerFact, footerVerb }: PostProps) {
+export function Post({ entry, footerFact, footerVerb, onSelect }: PostProps) {
   const iconName = kindIcon[entry.kind]
   const tone = stateTone[entry.state]
 
   return (
-    <article className={styles.post}>
+    <article
+      className={`${styles.post} ${onSelect ? styles.postClickable : ''}`.trim()}
+      onClick={onSelect}
+    >
       {/* Grade: 26px ícone · 1fr corpo · 74px hora */}
       <div className={styles.grid}>
         {/* Ícone de tom — 24px */}

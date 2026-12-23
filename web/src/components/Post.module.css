@@ -10,6 +10,11 @@
   margin-bottom: 40px; /* 40px entre posts — ux.md §4 */
 }
 
+/* post clicável — escolher abre o dossiê na coluna 3 (§3.3; teclado = §8 pendente) */
+.postClickable {
+  cursor: pointer;
+}
+
 .grid {
   display: grid;
   grid-template-columns: 26px 1fr 74px;

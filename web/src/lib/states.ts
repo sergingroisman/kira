@@ -77,6 +77,19 @@ export const kindIcon: Record<FeedKind, BodyIcon> = {
   source: 'books',
 }
 
+// kind → nome do corpo (ux.md §5/§7.2 batiza: Fonte, Achados, Correção, Escrita,
+// Resposta, Rascunho, Meta, Staging) — usado no cabeçalho do dossiê (§3.3 "tipo")
+export const bodyLabel: Record<FeedKind, string> = {
+  source: 'fonte',
+  findings: 'achados',
+  correction: 'correção',
+  approval: 'escrita',
+  answer: 'resposta',
+  draft: 'rascunho',
+  goal: 'meta',
+  staging: 'staging',
+}
+
 /**
  * Idade de espera por extenso a partir de awaiting_since — ux.md §6
  * ("aguardando desde 14:06 · 48 min"). Relógio SÓ no render (a idade nunca

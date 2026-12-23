@@ -20,7 +20,12 @@ const sources = [
   { id: 'books', label: 'Livros', icon: 'books' as const },
 ]
 
-export function Feed() {
+type FeedProps = {
+  /** escolher um post abre o dossiê na coluna 3 (§3.3; teclado/hover = §8 pendente) */
+  onOpenPost?: (id: string) => void
+}
+
+export function Feed({ onOpenPost }: FeedProps) {
   const { state, retry } = useFeedContext()
   const [prompt, setPrompt] = useState('')
   const [notice, setNotice] = useState<ReactNode>(null)
@@ -122,16 +127,17 @@ export function Feed() {
         </Card>
       ) : null}
 
-      {data ? <FeedContent data={data} /> : null}
+      {data ? <FeedContent data={data} onOpenPost={onOpenPost} /> : null}
     </div>
   )
 }
 
 type FeedContentProps = {
   data: FeedPayload
+  onOpenPost?: (id: string) => void
 }
 
-function FeedContent({ data }: FeedContentProps) {
+function FeedContent({ data, onOpenPost }: FeedContentProps) {
   const entries = data.entries
 
   // Calcula footerFact dos dados (fatos calculados, nunca hardcoded — regra Hermes)
@@ -264,6 +270,7 @@ function FeedContent({ data }: FeedContentProps) {
             entry={entry}
             footerFact={getFooterFact(entry)}
             footerVerb={getFooterVerb(entry)}
+            onSelect={onOpenPost ? () => onOpenPost(entry.id) : undefined}
           />
         ))
       )}

@@ -296,6 +296,9 @@ export const mockFeedAlt: FeedPayload = {
 }
 
 export const mockItemDetail: ItemDetail = {
+  // ADR-0009: cabeçalho §3.3 com dado real (id composto na UI: "item 4821")
+  item_id: '4821',
+  domain: 'Azure.DevOps',
   command: 'kira approve 4821',
   effects: [
     { kind: 'disk', detail: '.kira/wiki/bugs/4821.md' },
