@@ -45,6 +45,14 @@ zero HEX fora de tokens · tokens faltantes pedidos ao design.
 
 ## Pedra C — O post, o card e os 8 corpos (quebra em C1/C2 se diff >400 linhas)
 
+**Decisões do dono (23/12, audit C1 do judge):**
+- **P5:** fato de achados = "N outros achados no arquivo" com `N = total − itens
+  mostrados`; N=0 (todos mostrados) → fato NÃO aparece (contagem só com número real).
+- **P6:** rascunho soma **SÓ ADIÇÕES** (56 = 12+6+38 — o desenho); remoções existem
+  no contrato mas não entram no fato do rodapé.
+- P11 (contraste AA nos tokens — medido) e P12 (PromptField digita) → **ressalva
+  para a Pedra D, aceita por escrito pelo dono**; P11 sobe para o lote do design.
+
 Base: ux.md §4/§5. Muda: componentes do post/card/corpos.
 1. Grade do post `26 · 1fr · 74`, gap 14, 40 px entre posts; ícone de tom 24 px;
    título 15/600 (16 no corpo fonte, 2 linhas); evidência 13,5 em `--fg-soft`,
