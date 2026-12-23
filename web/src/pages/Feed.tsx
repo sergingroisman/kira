@@ -138,65 +138,62 @@ function FeedContent({ data }: FeedContentProps) {
   const getFooterFact = (entry: FeedEntry): string => {
     switch (entry.kind) {
       case 'findings':
-        // Fato calculado: critical/total do corpo
         if (entry.findings) {
           return `${entry.findings.critical} críticos de ${entry.findings.total}`
         }
-        return ''
+        return '—'
       case 'answer':
-        // Fato calculado: sources.length + tokens_used
         if (entry.answer) {
-          const tokensK = Math.round(entry.answer.tokens_used / 100) / 10
-          return `${entry.sources.length} fontes · ${tokensK}k tokens`
+          const tokensK = new Intl.NumberFormat('pt-BR', {
+            notation: 'compact',
+            maximumFractionDigits: 1,
+          }).format(entry.answer.tokens_used / 1000)
+          return `${entry.sources.length} fonte${entry.sources.length !== 1 ? 's' : ''} · ${tokensK} tokens`
         }
-        return ''
+        return '—'
       case 'correction':
-        // Fato calculado: options.length
         if (entry.correction) {
-          return `${entry.correction.options.length} opções`
+          return `${entry.correction.options.length} opção${entry.correction.options.length !== 1 ? 'ões' : 'ão'}`
         }
-        return ''
+        return '—'
       case 'approval':
-        // Copy fixa de estado (não é fato calculado — é rótulo)
         return 'exige humano'
       case 'draft':
-        // Fato calculado: files.length + soma additions+deletions
         if (entry.draft) {
           const totalLines = entry.draft.files.reduce(
             (sum, f) => sum + f.additions + f.deletions,
             0,
           )
-          return `${entry.draft.files.length} arquivos · ${totalLines} linhas`
+          return `${entry.draft.files.length} arquivo${entry.draft.files.length !== 1 ? 's' : ''} · ${totalLines} linha${totalLines !== 1 ? 's' : ''}`
         }
-        return ''
+        return '—'
       case 'goal':
-        // Fato calculado: progress.done/total
         if (entry.goal) {
-          return `${entry.goal.progress.done} de ${entry.goal.progress.total}`
+          const { done, total } = entry.goal.progress
+          const prazo = entry.goal.deadline ? ` · ${new Date(entry.goal.deadline).toLocaleDateString('pt-BR')}` : ''
+          return `${done} de ${total}${prazo}`
         }
-        return ''
+        return '—'
       case 'staging':
-        // Fato calculado: pages.length
         if (entry.staging) {
-          return `${entry.staging.pages.length} páginas`
+          return `${entry.staging.pages.length} página${entry.staging.pages.length !== 1 ? 's' : ''}`
         }
-        return ''
+        return '—'
       case 'source':
-        // Fato calculado: sources.length + presença de og_image
         if (entry.sources.length > 0) {
           const hasOg = entry.sources[0].og_image !== null
           return `1 fonte · ${hasOg ? '1 link' : 'sem capa na origem'}`
         }
-        return ''
+        return '—'
       default:
-        return ''
+        return '—'
     }
   }
 
   const getFooterVerb = (entry: FeedEntry): string | undefined => {
     switch (entry.kind) {
       case 'findings':
-        return 'ver os 42 →'
+        return 'ver todos'
       case 'answer':
         return 'abrir no Motor'
       case 'correction':

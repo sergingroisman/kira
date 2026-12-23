@@ -11,6 +11,7 @@
 import type { FeedEntry } from '../lib/api'
 import { Icon } from './Icon'
 import { Card } from './Card'
+import { PromptField } from './PromptField'
 import styles from './Post.module.css'
 
 type PostProps = {
@@ -76,7 +77,7 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
         </div>
 
         {/* Hora relativa à direita */}
-        <time className={styles.time} dateTime={entry.time}>
+        <time className={styles.time}>
           {entry.time}
         </time>
       </div>
@@ -106,33 +107,36 @@ function PostBody({ entry }: { entry: FeedEntry }) {
  *
  * Origem:
  * - Design (ux.md §5): achados com conversa inline (PromptField).
- * - Mock (feed-mock.ts): findings-1 com state awaiting_human.
+ * - Design (ux.md §5): "três linhas pacote·severidade·alcance".
+ * - Mock (feed-mock.ts): findings-1 com items[3] (pkg, severity, scope).
  */
-function BodyFindings({ entry: _entry }: { entry: FeedEntry }) {
+function BodyFindings({ entry }: { entry: FeedEntry }) {
+  if (!entry.findings) return null
+
   return (
     <div className={styles.bodyFindings}>
-      {/* Lista de achados — provisório, C1 mostra estrutura */}
+      {/* Lista de achados — mapeia items do FindingsData */}
       <ul className={styles.findingsList}>
-        <li>
-          <span className={styles.findingPkg}>Microsoft.Data.SqlClient</span>
-          <span className={styles.findingVer}>5.1.1</span>
-          <span className={`${styles.findingSev} ${styles.sevCrit}`}>crítico</span>
-        </li>
-        <li>
-          <span className={styles.findingPkg}>Newtonsoft.Json</span>
-          <span className={styles.findingVer}>13.0.1</span>
-          <span className={`${styles.findingSev} ${styles.sevCrit}`}>crítico</span>
-        </li>
+        {entry.findings.items.map((item, idx) => (
+          <li key={idx} className={styles.findingItem}>
+            <span className={styles.findingPkg}>{item.pkg}</span>
+            <span className={styles.findingVer}>{item.version}</span>
+            <span className={`${styles.findingSev} ${styles[`sev${item.severity}`]}`}>
+              {item.severity}
+            </span>
+            <span className={styles.findingScope}>{item.scope}</span>
+          </li>
+        ))}
       </ul>
 
       {/* PromptField inline — conversa dentro do card, não composer global */}
-      <div className={styles.promptInline}>
-        <input
-          type="text"
-          placeholder="Perguntar sobre estes achados…"
-          className={styles.promptInput}
-        />
-      </div>
+      <PromptField
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        placeholder="Perguntar sobre estes achados…"
+        chips={undefined}
+      />
     </div>
   )
 }
@@ -142,21 +146,18 @@ function BodyFindings({ entry: _entry }: { entry: FeedEntry }) {
  *
  * Origem:
  * - Design (ux.md §5): resposta com selo gerada + 3 fontes ancoradas.
- * - Mock (feed-mock.ts): answer-1 com sources[3] (arquivo, wiki, livro).
+ * - Mock (feed-mock.ts): answer-1 com text, generated, tokens_used, sources[3].
  */
 function BodyAnswer({ entry }: { entry: FeedEntry }) {
-  const hasGeneratedLabel = entry.detail.includes('gerada')
+  if (!entry.answer) return null
 
   return (
     <div className={styles.bodyAnswer}>
-      {/* Selo "gerada" — só se o detail mencionar */}
-      {hasGeneratedLabel && <span className={styles.seloGerada}>gerada</span>}
+      {/* Selo "gerada" — derivado de answer.generated (boolean), não substring */}
+      {entry.answer.generated && <span className={styles.seloGerada}>gerada</span>}
 
-      {/* Texto da resposta — virá do backend em F1 */}
-      <p className={styles.answerText}>
-        O header é montado em <code>client.rs:118</code> antes do refresh, então o retry
-        reaproveita o token antigo. A correção fica no retry.
-      </p>
+      {/* Texto da resposta — vem de answer.text */}
+      <p className={styles.answerText}>{entry.answer.text}</p>
 
       {/* Fontes ancoradas — 3 linhas (arquivo:linhas · página:idade · chamada:modelo) */}
       {entry.sources.length > 0 && (

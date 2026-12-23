@@ -7,7 +7,7 @@ type PromptFieldProps = {
   onChange: (value: string) => void
   onSubmit: (value: string) => void
   placeholder: string
-  chips: ReactNode
+  chips?: ReactNode
   label?: string
   busy?: boolean
   /** permite que "Novo chat" e a sugestão levem o foco para o campo */
@@ -59,7 +59,7 @@ export function PromptField({
           <Icon name="arrowRight" size={15} />
         </button>
       </div>
-      <div className={styles.chips}>{chips}</div>
+      {chips ? <div className={styles.chips}>{chips}</div> : null}
       {notice ? (
         <p className={styles.notice} role="status">
           {notice}

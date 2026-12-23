@@ -54,6 +54,12 @@ export type Source = {
 export type FindingsData = {
   critical: number
   total: number
+  items: Array<{
+    pkg: string
+    version: string
+    severity: 'crit' | 'high' | 'medium' | 'low'
+    scope: 'transitivo' | 'direto'
+  }>
 }
 
 export type CorrectionData = {
@@ -73,6 +79,7 @@ export type GoalData = {
     done: number
     total: number
   }
+  deadline?: string
 }
 
 export type StagingData = {
@@ -81,6 +88,8 @@ export type StagingData = {
 
 export type AnswerData = {
   tokens_used: number
+  text: string
+  generated: boolean
 }
 
 export type FeedEntry = {

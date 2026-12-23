@@ -75,11 +75,19 @@ export const mockFeed: FeedPayload = {
       kind: 'findings',
       title: '8 achados críticos em 42 pacotes',
       detail: '.kira/findings.json · dotnet · 3 transitivos',
-      time: '7 min',
+      time: '3 h',
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T14:46:00Z',
       sources: [],
-      findings: { critical: 8, total: 42 },
+      findings: {
+        critical: 8,
+        total: 42,
+        items: [
+          { pkg: 'Microsoft.Data.SqlClient', version: '5.1.1', severity: 'crit', scope: 'transitivo' },
+          { pkg: 'Newtonsoft.Json', version: '13.0.1', severity: 'crit', scope: 'direto' },
+          { pkg: 'System.Net.Http', version: '4.3.4', severity: 'high', scope: 'transitivo' },
+        ],
+      },
     },
     // 4. Correção (com rádio + sugerido)
     {
@@ -113,7 +121,11 @@ export const mockFeed: FeedPayload = {
         { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
         { url: 'Refactoring · pág. 214', title: 'Refactoring · pág. 214', og_image: null },
       ],
-      answer: { tokens_used: 8400 },
+      answer: {
+        tokens_used: 8400,
+        text: 'O header é montado em client.rs:118 antes do refresh, então o retry reaproveita o token antigo. A correção fica no retry.',
+        generated: true,
+      },
     },
     // 6. Rascunho (com diff stats)
     {
@@ -143,7 +155,10 @@ export const mockFeed: FeedPayload = {
       state: 'ok',
       awaiting_since: null,
       sources: [],
-      goal: { progress: { done: 7, total: 11 } },
+      goal: {
+        progress: { done: 7, total: 11 },
+        deadline: '2026-12-29',
+      },
     },
     // 8. Staging (com selo "staging" + promover)
     {
@@ -155,7 +170,12 @@ export const mockFeed: FeedPayload = {
       state: 'awaiting_human',
       awaiting_since: '2026-12-23T13:53:00Z',
       sources: [],
-      staging: { pages: [{ path: 'bugs/ado-timeout.md' }, { path: 'padroes.md' }] },
+      staging: {
+        pages: [
+          { path: 'bugs/ado-timeout.md' },
+          { path: 'padroes.md' },
+        ],
+      },
     },
     // 9. Escrita (comando + efeitos)
     {

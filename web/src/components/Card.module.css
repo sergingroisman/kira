@@ -2,14 +2,14 @@
  * Card — moldura base dos 8 corpos.
  *
  * Origem:
- * - Design (ux.md §4): moldura 1px, raio 12, fundo --surface-sunken.
+ * - Design (ux.md §4): moldura 1px, raio var(--radius-md), fundo --surface-sunken.
  * - Design (ux.md §4): barra de tom 2px no topo (cor do tom: crit/wait/done/neutral).
  * - Design (ux.md §4): padding 12-15px, rodapé 30px = fato + 1 verbo.
  */
 
 .card {
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-sunken);
   padding: 12px 15px;
   display: flex;
@@ -25,7 +25,7 @@
 }
 
 .barCrit { background: var(--danger); }
-.barWait { background: var(--warn); }
+.barWait { background: var(--color-orange); } /* FORMA — não âmbar de texto (ux.md §10) */
 .barDone { background: var(--ok); }
 .barNeutral { background: var(--border-strong); }
 
