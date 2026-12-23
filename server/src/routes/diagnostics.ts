@@ -75,7 +75,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
     const reportPath = join(spawnDir, "report.json");
 
     // 3. spawn do bin (timeout 90s) + validação do report
-    await runTriage({ binPath: ctx.binPath, requestPath, reportPath });
+    const spawn = await runTriage({ binPath: ctx.binPath, requestPath, reportPath });
     let report: TriageReport | null = null;
     let reportError: string | null = null;
     try {
@@ -86,8 +86,9 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
     }
     appendEvent(ctx.db, caseId, "triage");
 
-    if (!report || report.status === "error") {
-      // Erro tagado: caso failed com remediation na tela — nunca body cru.
+    if (spawn.error || !report || report.status === "error") {
+      // Erro tagado (bin ausente, report inválido, status error): caso failed
+      // com remediation na tela — nunca 500 cru nem caso órfão (judge F1a).
       updateCaseReport(ctx.db, caseId, reportPath, "failed");
       appendEvent(ctx.db, caseId, "falhou");
       createFeedEntry(ctx.db, {
@@ -104,14 +105,18 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
           case_id: caseId,
           anchors: report?.findings ?? [],
           summary: report?.summary ?? { findings: 0, found: 0, not_found: 0 },
-          remediation: report?.remediation ?? remediationDeSpawn(reportError),
+          remediation:
+            spawn.error ??
+            report?.remediation ??
+            remediationDeSpawn(reportError),
         },
       });
       return c.json(
         {
           case_id: caseId,
           status: "error",
-          remediation: report?.remediation ?? remediationDeSpawn(reportError),
+          remediation:
+            spawn.error ?? report?.remediation ?? remediationDeSpawn(reportError),
         },
         200,
       );

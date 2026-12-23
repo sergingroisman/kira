@@ -102,4 +102,20 @@ describe("ponte por arquivos", () => {
     expect(report.status).toBe("error");
     expect(report.remediation).toContain("request.json");
   });
+
+  test("bin ausente NUNCA lança — volta erro tagado acionável (judge F1a)", async () => {
+    const spawnDir = join(tmp, "spawn", "3");
+    mkdirSync(spawnDir, { recursive: true });
+    const requestPath = writeTriageRequest(
+      spawnDir,
+      buildTriageRequest({ generation: 3, itemId: 3, text: "x" }),
+    );
+    const result = await runTriage({
+      binPath: join(tmp, "kira-inexistente"),
+      requestPath,
+      reportPath: join(spawnDir, "report.json"),
+    });
+    expect(result.exitCode).toBe(-1);
+    expect(result.error).toContain("KIRA_BIN");
+  });
 });
