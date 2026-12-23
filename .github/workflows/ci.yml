@@ -36,3 +36,5 @@ jobs:
         run: bun run lint
       - name: test
         run: bun test server
+      - name: typecheck web (tsc -b — o CI pega erro de tipo no front)
+        run: bun run --cwd web build

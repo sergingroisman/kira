@@ -64,7 +64,7 @@ export function Feed() {
           <span className={styles.headMascot}>
             <Mascot height={52} />
           </span>
-          <Button iconLeft="plus">Novo chat</Button>
+          <Button iconLeft="plus" disabled>Novo chat</Button>
         </div>
       </header>
 

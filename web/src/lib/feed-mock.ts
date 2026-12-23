@@ -156,8 +156,8 @@ export const mockFeed: FeedPayload = {
 export const mockItemDetail: ItemDetail = {
   command: 'kira approve 4821',
   effects: [
-    { kind: 'disco', detail: '.kira/wiki/bugs/4821.md' },
-    { kind: 'rede', detail: 'nenhuma' },
+    { kind: 'disk', detail: '.kira/wiki/bugs/4821.md' },
+    { kind: 'net', detail: 'nenhuma' },
     { kind: 'llm', detail: 'nenhuma' },
   ],
   sources: [
@@ -165,7 +165,7 @@ export const mockItemDetail: ItemDetail = {
     { url: 'bugs/ado-timeout.md', title: 'bugs/ado-timeout.md · 12 dias', og_image: null },
     { url: 'chamada 11 de 50', title: 'qwen3.5:4b', og_image: null },
   ],
-  trilha: [
+  trail: [
     { hora: '14:06', evento: 'scan' },
     { hora: '14:07', evento: 'triagem' },
     { hora: '14:08', evento: 'aguardando aprovação' },

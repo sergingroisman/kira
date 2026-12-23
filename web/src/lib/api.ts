@@ -66,15 +66,15 @@ export type FeedEntry = {
 export type ItemDetail = {
   /** comando a copiar (ex: "kira approve 4821") */
   command: string
-  /** efeitos declarados: disco/rede/llm */
+  /** efeitos declarados: disk/net/llm */
   effects: Array<{
-    kind: 'disco' | 'rede' | 'llm'
+    kind: 'disk' | 'net' | 'llm'
     detail: string
   }>
   /** fontes ancoradas (3 linhas: arquivo:linhas · página:idade · chamada:modelo) */
   sources: Source[]
-  /** trilha de machine-activity (eventos timestamped) */
-  trilha: Array<{
+  /** trail de machine-activity (eventos timestamped) */
+  trail: Array<{
     hora: string
     evento: string
   }>
