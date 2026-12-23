@@ -4,7 +4,8 @@
   gap: var(--space-3);
   padding: 5px 5px 5px var(--space-3);
   background: var(--surface-sunken);
-  border: 1px solid var(--border-hairline);
+  /* cerca PONTILHADA — ux.md §3.3/§5 ("comando em cerca pontilhada + copiar") */
+  border: 1px dotted var(--border-hairline);
   border-radius: var(--radius-md);
 }
 
