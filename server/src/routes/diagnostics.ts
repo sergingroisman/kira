@@ -26,6 +26,8 @@ export type ServerContext = {
   /** raiz do estado do server (`.kira/`): o arquivo spawn/ é AUDITÁVEL aqui */
   stateDir: string;
   binPath: string;
+  /** relógio injetável — testes herméticos passam data fixa; ausente = relógio do server */
+  now?: () => Date;
 };
 
 const MAX_TEXT_LENGTH = 10_000;

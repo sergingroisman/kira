@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { health } from "./routes/health";
 import { feedRoutes } from "./routes/feed";
 import { diagnosticsRoutes } from "./routes/diagnostics";
+import { scheduleRoutes } from "./routes/schedule";
 import { openDb } from "./store/db";
 import { migrate } from "./store/migrate";
 import { resolve } from "node:path";
@@ -29,6 +30,7 @@ const serverContext = {
 
 app.route("/", feedRoutes(serverContext));
 app.route("/", diagnosticsRoutes(serverContext));
+app.route("/", scheduleRoutes(serverContext));
 
 const port = Number(process.env.PORT ?? 3000);
 console.log(`kira: server ouvindo em http://localhost:${port}`);

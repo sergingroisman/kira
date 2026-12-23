@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { Database } from "bun:sqlite";
 
 const SCHEMA_V1 = readFileSync(join(import.meta.dir, "schema.sql"), "utf8");
+const SCHEMA_V2 = readFileSync(join(import.meta.dir, "schema2.sql"), "utf8");
 
 export function migrate(db: Database): void {
   const row = db.query("PRAGMA user_version").get() as { user_version: number };
@@ -16,5 +17,11 @@ export function migrate(db: Database): void {
     // F1 — ponte offline: cases, feed_entries, events, kv.
     db.exec(SCHEMA_V1);
     db.exec("PRAGMA user_version = 1");
+  }
+
+  if (version < 2) {
+    // F2a — rotinas e rodadas (ADR-0003/ADR-0011): schedule + rounds.
+    db.exec(SCHEMA_V2);
+    db.exec("PRAGMA user_version = 2");
   }
 }

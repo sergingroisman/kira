@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 describe("migrate", () => {
-  test("migration 1 é idempotente (2 boot não quebra)", () => {
+  test("migrations 1+2 são idempotentes (2 boot não quebra; user_version = 2)", () => {
     const db = openDb();
     migrate(db);
     migrate(db);
     const v = db.query("PRAGMA user_version").get() as { user_version: number };
-    expect(v.user_version).toBe(1);
+    expect(v.user_version).toBe(2);
   });
 });
 

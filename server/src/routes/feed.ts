@@ -1,11 +1,13 @@
 /// routes/feed.ts — GET /api/feed real (contrato §6 do mvp-v3 / §7.3 do ux.md)
 /// e GET /api/feed/:id (dossiê da Pedra E, alimentado pela trilha de eventos).
-/// `status` = null na F1: sem /api/status ainda — o rail mostra "—" com a causa
-/// (nunca 0 decorativo). Detecção de offline é do CLIENT (F1b).
+/// `status` (F2a): REAL quando `.kira/config.toml` tem `[feed]` com
+/// `calls_max` (calls_used = 0 real — não existe LLM na F2a, rounds_today do
+/// store, next_round_at das rotinas enabled). Config ausente/inválida → null
+/// (honesto, igual à F1: o rail mostra "—" com causa, nunca 0 decorativo).
 
 import { Hono } from "hono";
 import { dirname } from "node:path";
-import type { Database } from "bun:sqlite";
+import { ConfigParseError, loadFeedConfig } from "../config";
 import {
   countAwaiting,
   getCase,
@@ -13,12 +15,22 @@ import {
   listFeedEntries,
   type FeedEntryRow,
 } from "../store/cases";
+import { countRoundsTodayBySchedule, nextDueAt } from "../store/schedule";
 import type { ServerContext } from "./diagnostics";
+
+export type FeedStatusPayload = {
+  provider: { model: string | null; last_ok_at: string | null };
+  calls_used: number;
+  calls_max: number;
+  rounds_today: number;
+  next_round_at: string | null;
+};
 
 export const feedRoutes = (ctx: ServerContext) => {
   const app = new Hono();
 
   app.get("/api/feed", (c) => {
+    const now = ctx.now ? ctx.now() : new Date();
     const entries = listFeedEntries(ctx.db).map(mapEntry);
     return c.json({
       source: "api",
@@ -26,7 +38,7 @@ export const feedRoutes = (ctx: ServerContext) => {
       // §3.1: "Feed 5" = eventos esperando pessoa — contagem REAL do store
       summary: { feed: countAwaiting(ctx.db), staging: 0 },
       entries,
-      status: null,
+      status: buildFeedStatus(ctx, now),
     });
   });
 
@@ -60,6 +72,37 @@ export const feedRoutes = (ctx: ServerContext) => {
 
   return app;
 };
+
+/// Monta o status real do rail. Sem config válida com `[feed].calls_max` →
+/// null: nenhum número inventado (regra de honestidade de dados, ADR-0011).
+function buildFeedStatus(ctx: ServerContext, now: Date): FeedStatusPayload | null {
+  let feedConfig;
+  try {
+    feedConfig = loadFeedConfig(ctx.stateDir);
+  } catch (cause) {
+    if (cause instanceof ConfigParseError) {
+      // config malformada: o feed continua de pé; sem status real, null honesto.
+      // O erro acionável do parser mora em config.ts para quem chama direto.
+      return null;
+    }
+    throw cause;
+  }
+  if (!feedConfig) return null;
+
+  return {
+    provider: {
+      // F2a não chama LLM: sem last_ok_at e o modelo só aparece se o config o declara.
+      model: feedConfig.model,
+      last_ok_at: null,
+    },
+    // 0 REAL: não existe chamada de LLM nesta fatia (motor = F2b).
+    calls_used: 0,
+    calls_max: feedConfig.calls_max,
+    // dia local de CADA rotina (TZ dela), não o dia UTC — ADR-0011.
+    rounds_today: countRoundsTodayBySchedule(ctx.db, now),
+    next_round_at: nextDueAt(ctx.db, now),
+  };
+}
 
 type ItemSource = { url: string; title: string; og_image: string | null };
 type DossierResponse = {

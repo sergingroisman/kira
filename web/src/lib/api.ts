@@ -175,8 +175,9 @@ export type ItemDetail = {
 }
 
 export type ProviderState = {
-  /** tag do modelo ativo, ex.: qwen3.5:4b */
-  model: string
+  /** tag do modelo ativo, ex.: qwen3.5:4b; null na F2a (sem chamada de LLM não
+   * há modelo com last_ok_at — dado ausente é null, nunca valor decorativo) */
+  model: string | null
   /** última vez que respondeu ok (novo — "online · há 19 min") */
   last_ok_at: string | null
 }
