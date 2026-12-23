@@ -75,6 +75,8 @@ export const kindIcon: Record<FeedKind, BodyIcon> = {
   goal: 'target',
   staging: 'file',
   source: 'books',
+  // ADR-0010: 9º kind (F1) — reusa o ícone lupa do acervo até o design responder
+  diagnostics: 'magnifier',
 }
 
 // kind → nome do corpo (ux.md §5/§7.2 batiza: Fonte, Achados, Correção, Escrita,
@@ -88,6 +90,8 @@ export const bodyLabel: Record<FeedKind, string> = {
   draft: 'rascunho',
   goal: 'meta',
   staging: 'staging',
+  // ADR-0010: 9º corpo — "Diagnóstico" é o rótulo do menu §7.1 (design dado)
+  diagnostics: 'diagnóstico',
 }
 
 /**

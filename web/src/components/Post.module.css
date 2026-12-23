@@ -188,6 +188,13 @@
 
 /* Placeholder removido — C2 implementou os 6 corpos restantes */
 
+/* Volta na F1a só para o 9º kind (ADR-0010); o corpo real é desenhado na F1b */
+.placeholder {
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+  font-style: italic;
+}
+
 /* BodyCorrection — rádio com sugerido */
 .bodyCorrection {
   display: flex;

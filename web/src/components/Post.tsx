@@ -113,6 +113,9 @@ function PostBody({ entry }: { entry: FeedEntry }) {
       return <BodyStaging entry={entry} />
     case 'source':
       return <BodySource entry={entry} />
+    case 'diagnostics':
+      // ADR-0010: corpo desenhado na F1b — F1a entrega contrato + server
+      return <p className={styles.placeholder}>Corpo diagnostics — F1b</p>
     default:
       return null
   }

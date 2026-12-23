@@ -28,6 +28,10 @@ export type FeedKind =
   | 'draft'
   | 'goal'
   | 'staging'
+  /** ADR-0010 (F1): o caso Diagnostics no Feed — o §5 congela 8 corpos, mas o
+   * DoD do mvp-v3 §5 ("card Diagnostics no Feed com pílula de estado") foi
+   * aprovado pelo dono; corpo = lista de âncoras + remediation (F1b desenha). */
+  | 'diagnostics'
 
 // ---------- Estados semânticos ----------
 
@@ -108,6 +112,21 @@ export type AnswerData = {
   generated: boolean
 }
 
+/** ADR-0010: dados do caso Diagnostics — shape 1:1 do report da R0b1
+ * (kind/path/line/exists/text + summary + remediation em erro). */
+export type DiagnosticsData = {
+  case_id: number
+  anchors: Array<{
+    kind: string
+    path: string
+    line: number | null
+    exists: boolean
+    text: string
+  }>
+  summary: { findings: number; found: number; not_found: number }
+  remediation?: string
+}
+
 export type FeedEntry = {
   id: string
   kind: FeedKind
@@ -126,6 +145,8 @@ export type FeedEntry = {
   correction?: CorrectionData
   /** ADR-0008: dados da escrita pendente (comando + efeitos) para o card §5 */
   approval?: ApprovalData
+  /** ADR-0010: dados do caso Diagnostics (âncoras do triage) */
+  diagnostics?: DiagnosticsData
   draft?: DraftData
   goal?: GoalData
   staging?: StagingData
