@@ -20,12 +20,21 @@ c) Nativo sem empacotar agora: `cargo run` + `bun --watch`/`bun run dev`; empaco
 
 ## Decisão (dono, 22/12, 2ª rodada)
 
-**Opção C com spike.** O v3 nasce nativo sem empacotar (`cargo run` + `bun run dev`).
+**OPÇÃO C com spike.** O v3 nasce nativo sem empacotar (`cargo run` + `bun run dev`).
 Durante a F0, SPIKE de 1 dia verificando `bun --compile` (assets estáticos embutidos,
 estabilidade da versão, tamanho do binário):
 - spike bom → migra para (b) e o ADR-0007 é atualizado com a decisão final;
 - spike ruim → fica em (c) e a entrega usa `docker build` simples ou compose quando
   houver destino (ADR-0006).
+
+**DECISÃO FINAL (veto do dono, 23/12/2026): opção B — server TS compilado.**
+O spike provou (docs/plans/spike-bun-compile.md): asset embutido, startup 26–29 ms,
+standalone sem Bun na PATH, cross-compile de Windows a partir do Linux. O dono
+aprovou o preço com o argumento do REA: **155 MiB é MENOR que Claude (239 MB) e
+Grok (227 MB)**. Distribuição final: `kira.exe` (Rust, ~18 MB — juiz) +
+`kira-server.exe` (TS compilado, ~155 MB — server + web estática), ~173 MB total
+para single-user local. Os scripts de build do exe entram no package.json quando a
+distribuição for montada (fim da F0/frente de release).
 
 ## Consequências
 
