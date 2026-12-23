@@ -24,6 +24,7 @@ mascote; a identidade visual mora em docs/marca/README.md.
 2. O dono vê cada arquivo e o porquê dele antes de existir.
 3. Merge é humano, sempre. IA nunca aprova.
 4. Commit atômico, ≤100 palavras, conventional commits, branch prefixo `v3/` (ex.: `v3/f1-ponte-triage`).
+5. ADR com contexto → alternativas → decisão → consequências para toda decisão de arquitetura.
 
 ## Lei do domínio
 
@@ -57,9 +58,3 @@ mascote; a identidade visual mora em docs/marca/README.md.
 2. UI fala humano, código fala técnico — vocabulário canônico em `docs/design/ux.md` §7.
 3. Estados reais: skeleton, não spinner eterno; erro com título + ação; vazio com promessa de valor.
 4. Tokens `--kira-*` batizados pelo design (`docs/design/` + `docs/marca/`); implementação viva em `web/src/styles/tokens.css`.
-
-## Auditoria antes de commit
-
-segredo fora de log/DB/prompt · determinismo · contrato por arquivos · LLM-last com `// LLM porque:`
-· testes herméticos · schema com estado · nomenclatura de domínio · PT nos porquês, EN no código
-· ADR com as duas opções.
