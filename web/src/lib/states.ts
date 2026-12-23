@@ -7,8 +7,8 @@
  * - ux.md §7.4: kindIcon (mapeamento do Feed.tsx antigo) — DECIDIDO pelo dono
  *   (23/12): os três mapas de constante visual moram aqui, não nos componentes.
  * - ux-kombai §10.02: rótulo de estado em TEXTO pede âmbar escuro ≥4,5:1 —
- *   o --warn atual é PROVISÓRIO (medido 3,92:1 sobre #fffdf8, judge C2);
- *   o valor final vem do lote do design, nunca inventado aqui.
+ *   o --warn atual é PROVISÓRIO (medido 3,92:1 sobre o --surface-sunken,
+ *   judge C2); o valor final vem do lote do design, nunca inventado aqui.
  */
 
 import type { FeedKind, FeedState, FeedTone } from './api'
@@ -38,11 +38,31 @@ export type EstadoEspera = Extract<
   'awaiting_human' | 'awaiting_approval' | 'awaiting_review'
 >
 
-// state → rótulo da pílula de espera
-export const esperaRotulo: Record<EstadoEspera, string> = {
+// Rótulo por state — fallback para corpos fora da lista de espera do §6
+const esperaRotuloPorEstado: Record<EstadoEspera, string> = {
   awaiting_human: 'aguarda você',
   awaiting_approval: 'aguarda aprovação',
   awaiting_review: 'aguarda revisão',
+}
+
+/**
+ * ux.md §6 congela o rótulo POR CORPO ("estados escritos no card, por corpo"):
+ * "aguarda você" (achados, ESCRITA, staging) · "aguarda aprovação" (correção) ·
+ * "aguarda revisão" (rascunho). O state técnico da escrita é awaiting_approval,
+ * mas o rótulo que o design manda é "aguarda você" — a escrita espera VOCÊ.
+ * (ux-kombai §4, que amarra rótulo ao state, é evidência RE, não spec —
+ * design congelado vence; divergência registrada pelo judge da Pedra D.)
+ */
+const esperaRotuloPorCorpo: Partial<Record<FeedKind, string>> = {
+  findings: 'aguarda você',
+  approval: 'aguarda você',
+  staging: 'aguarda você',
+  correction: 'aguarda aprovação',
+  draft: 'aguarda revisão',
+}
+
+export function esperaRotulo(kind: FeedKind, state: EstadoEspera): string {
+  return esperaRotuloPorCorpo[kind] ?? esperaRotuloPorEstado[state]
 }
 
 // kind → ícone do post (ux.md §4; mapeamento herdado do Feed.tsx antigo)
@@ -72,5 +92,6 @@ export function esperaDesde(awaiting_since: string): string {
   ).padStart(2, '0')}`
   const idade =
     minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h ${minutos % 60} min`
-  return `desde ${hora} · ${idade}`
+  // Frase literal de ux.md §6 ("aguardando desde 14:06 · 48 min")
+  return `aguardando desde ${hora} · ${idade}`
 }

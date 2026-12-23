@@ -68,7 +68,7 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
             <div className={styles.actions}>
               <span className={styles.pill}>
                 <span className={styles.pillDot} aria-hidden="true" />
-                {esperaRotulo[entry.state]}
+                {esperaRotulo(entry.kind, entry.state)}
                 {/* Idade por extenso (ux.md §6) — derivada de awaiting_since NO render */}
                 {entry.awaiting_since ? ` · ${esperaDesde(entry.awaiting_since)}` : ''}
               </span>
