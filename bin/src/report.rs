@@ -53,7 +53,7 @@ pub fn write(report_path: &Path, report: &Report) -> Result<(), std::io::Error> 
     // A ordenação dos findings por (path, line) é responsabilidade do triage.rs
     // (Lei nº 2 — determinismo byte a byte).
     let json = serde_json::to_string_pretty(report)
-        .map_err(|e| std::io::Error::other(e))?;
+        .map_err(std::io::Error::other)?;
     // JSON sempre termina com newline — padrão POSIX, grep-friendly.
     let mut content = json;
     content.push('\n');

@@ -33,6 +33,10 @@ pub struct Request {
 
 #[derive(Deserialize)]
 pub struct Item {
+    /// Campo do contrato (o server referencia o work item pelo id); o juiz não o
+    /// lê na R0b1 — os findings nascem do TEXTO. allow(dead_code) consciente:
+    /// o campo EXISTE porque o contrato v3 o exige (F1 passa a lê-lo).
+    #[allow(dead_code)]
     pub id: i64,
     /// Genérico — o binário não conhece ADO; tipar seria vazar dependência (Lei nº 6).
     pub fields: serde_json::Value,

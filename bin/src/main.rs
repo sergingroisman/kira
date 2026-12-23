@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crate::report::Report;
-use crate::triage::{run, TriageError};
+use crate::triage::run;
 
 mod report;
 mod triage;
