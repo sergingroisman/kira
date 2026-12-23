@@ -10,7 +10,9 @@
 
 import { useState } from 'react'
 import { Mascot } from '../brand/Mascot'
+import { Icon } from '../components/Icon'
 import type { FeedStatus } from '../lib/api'
+import styles from './Column3.module.css'
 
 type Column3Props = {
   status: FeedStatus | null
@@ -26,86 +28,87 @@ export function Column3({ status }: Column3Props) {
   const nextRound = status?.next_round_at ?? null
 
   const formatCalls = () => {
-    if (callsUsed === null || callsMax === null) return '—'
-    if (callsUsed === 0 && callsMax === 0) return '—' // sem API
-    return `${callsUsed}/${callsMax}`
+    if (callsUsed === null || callsMax === null) return { value: '—', cause: 'sem API' }
+    if (callsUsed === 0 && callsMax === 0) return { value: '—', cause: 'sem API' }
+    return { value: `${callsUsed}/${callsMax}`, cause: null }
   }
 
   const formatRounds = () => {
-    if (rounds === null) return '—'
-    if (rounds === 0) return '—' // sem API
-    return String(rounds)
+    if (rounds === null) return { value: '—', cause: 'sem API' }
+    if (rounds === 0) return { value: '—', cause: 'sem API' }
+    return { value: String(rounds), cause: null }
   }
 
   const formatNextRound = () => {
-    if (!nextRound) return '—'
-    // ISO string → "06:00 amanhã" (provisório, Pedra D melhora)
+    if (!nextRound) return { value: '—', cause: 'sem API' }
+    // Formata em UTC (evita bug de fuso — ux.md §3.2 mostra 06:00, não 03:00)
     const date = new Date(nextRound)
-    const hours = date.getHours().toString().padStart(2, '0')
-    const minutes = date.getMinutes().toString().padStart(2, '0')
-    return `${hours}:${minutes}`
+    if (isNaN(date.getTime())) return { value: '—', cause: 'data inválida' }
+    const hours = date.getUTCHours().toString().padStart(2, '0')
+    const minutes = date.getUTCMinutes().toString().padStart(2, '0')
+    return { value: `${hours}:${minutes}`, cause: null }
   }
 
+  const calls = formatCalls()
+  const roundsFmt = formatRounds()
+  const nextRoundFmt = formatNextRound()
+
   return (
-    <div
-      className="column3"
-      style={{ width: open ? '440px' : '36px' }}
-    >
+    <div className={open ? styles.railOpen : styles.rail}>
       {!open ? (
         // Rail fechado (36px) — ux.md §3.2
-        <div className="rail-closed">
+        <div className={styles['rail-closed']}>
           <button
             type="button"
-            className="rail-toggle"
+            className={styles['rail-toggle']}
             onClick={() => setOpen(true)}
-            aria-label="Abrir coluna de estado"
-            title="Abrir coluna de estado"
+            aria-label="Abrir a coluna de estado"
+            title="Abrir a coluna de estado"
           >
             <Mascot height={24} />
           </button>
 
-          <div className="rail-numbers">
-            <span>{formatNextRound()}</span>
-            <span>{formatCalls()}</span>
-            <span>{formatRounds()}</span>
+          <div className={styles['rail-numbers']}>
+            <span title={nextRoundFmt.cause ?? undefined}>{nextRoundFmt.value}</span>
+            <span title={calls.cause ?? undefined}>{calls.value}</span>
+            <span title={roundsFmt.cause ?? undefined}>{roundsFmt.value}</span>
           </div>
 
           <button
             type="button"
-            className="rail-toggle"
+            className={styles['rail-toggle']}
             onClick={() => setOpen(true)}
-            aria-label="Abrir coluna de estado"
-            title="Abrir coluna de estado"
+            aria-label="Abrir a coluna de estado"
+            title="Abrir a coluna de estado"
           >
-            {/* Ícone de painel — provisório, Pedra B1 define */}
-            <span>☰</span>
+            <Icon name="panel" size={17} />
           </button>
         </div>
       ) : (
         // Coluna aberta (440px) — ux.md §3.3
-        <div className="rail-open">
-          <header className="rail-header">
-            <span className="rail-diamond" /> {/* losango laranja */}
+        <>
+          <header className={styles['rail-header']}>
+            <span className={styles['rail-diamond']} />
             <span>item 4821</span>
             <span>escrita</span>
             <span>Azure.DevOps</span>
             <span>48 min</span>
             <button
               type="button"
-              className="rail-close"
+              className={styles['rail-close']}
               onClick={() => setOpen(false)}
-              aria-label="Fechar coluna de estado"
+              aria-label="Fechar a coluna de estado"
             >
               ×
             </button>
           </header>
 
-          <div className="rail-content">
+          <div className={styles['rail-content']}>
             {/* Dossiê — provisório, Pedra E implementa completo */}
             <p>Coluna de estado (dossiê)</p>
             <p>Pedra E implementa: comando, efeitos, fontes, trilha</p>
           </div>
-        </div>
+        </>
       )}
     </div>
   )

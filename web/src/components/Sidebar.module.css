@@ -3,7 +3,8 @@
  *
  * Origem:
  * - Design (ux.md §3.1): menu rotulado com ícone sempre.
- * - Design (ux.md §2): largura 216px (era 252px no legado).
+ * - Design (ux.md §3.1): item ativo = fundo branco, tinta 600, contorno 1px, altura 33, raio 8.
+ * - Design (ux.md §2): largura 216px.
  */
 
 .sidebar {
@@ -14,22 +15,38 @@
   padding: var(--space-5) var(--space-3) var(--space-4);
   background: var(--railbg);
   border-right: 1px solid var(--rail-border);
+  height: 100vh;
 }
 
 /* o espaçamento entre pato e wordmark é do <Logo>: 0,25 da altura da marca */
 .brand {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-2) var(--space-5);
+  padding: 0 var(--space-2) var(--space-3);
+}
+
+/* "kira · main" — ux.md §3.1 */
+.context {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--fg-muted);
+}
+
+.contextSep {
+  color: var(--fg-subtle);
 }
 
 .nav {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 9px var(--space-2);
+  height: 33px; /* ux.md §3.1 */
+  padding: 0 var(--space-2);
   margin-bottom: 2px;
-  border-radius: 10px;
+  border-radius: 8px; /* ux.md §3.1 */
   color: var(--fg-nav);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -46,7 +63,10 @@
 }
 
 .navActive {
-  background: var(--surface-tint);
+  background: #ffffff; /* ux.md §3.1: fundo branco, não --surface-tint */
+  color: var(--fg-default);
+  font-weight: 600; /* ux.md §3.1: 600, não 500 */
+  border: 1px solid var(--border-hairline); /* ux.md §3.1: contorno 1px */
 }
 
 .navActive svg {
@@ -70,7 +90,17 @@
   color: var(--fg-subtle);
 }
 
-/* Status removido — vai pra Column3 (rail) */
+/* Rodapé — ux.md §3.1 */
+.footer {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--fg-muted);
+}
 
 @media (max-width: 900px) {
   .sidebar {

@@ -28,8 +28,6 @@ const titles: Record<string, string> = {
   rotinas: 'Rotinas',
   conexoes: 'Conexões',
   configuracoes: 'Configurações',
-  prs: 'PRs',
-  metas: 'Metas',
 }
 
 export default function App() {
@@ -46,10 +44,8 @@ function Shell() {
   const data = state.status === 'ready' ? state.data : null
 
   // Contagens só com número real (ux.md §3.1)
-  const outputs: NavItem[] = [
-    { id: 'feed', label: 'Feed', icon: 'feed', count: data?.summary.feed },
-    { id: 'wiki', label: 'Wiki', icon: 'file', count: data?.summary.staging },
-  ]
+  // outputs vazio por enquanto — Feed e Wiki já estão no menu primário com contagem
+  const outputs: NavItem[] = []
 
   return (
     <FeedLayout
@@ -59,6 +55,8 @@ function Shell() {
           onNavigate={setActive}
           primary={primary}
           outputs={outputs}
+          devName={data?.devName}
+          mode="local"
         />
       }
       feed={

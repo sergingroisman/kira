@@ -77,6 +77,8 @@
   --railbg: var(--surface-sunken);
   --rail-border: var(--border-hairline);
   --rail-number: var(--fg-muted);
+  --rail-width: 36px;
+  --rail-width-open: 440px;
 
   /* raio */
   --radius-sm: 8px;

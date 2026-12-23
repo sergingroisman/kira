@@ -3,6 +3,7 @@
  *
  * Origem:
  * - Design (ux.md §3.1): menu rotulado com ícone sempre; contagem só com número real.
+ * - Design (ux.md §3.1): "kira · main" sob lockup, rodapé "dev_name · modo".
  * - Legado: Sidebar tinha status do provider (modelo + chamadas). Status vai pra Column3.
  */
 
@@ -22,9 +23,11 @@ type SidebarProps = {
   onNavigate: (id: string) => void
   primary: NavItem[]
   outputs: NavItem[]
+  devName?: string | null
+  mode?: string
 }
 
-export function Sidebar({ active, onNavigate, primary, outputs }: SidebarProps) {
+export function Sidebar({ active, onNavigate, primary, outputs, devName, mode }: SidebarProps) {
   const item = (nav: NavItem) => {
     const isActive = nav.id === active
     return (
@@ -55,6 +58,13 @@ export function Sidebar({ active, onNavigate, primary, outputs }: SidebarProps) 
         <Logo height={34} />
       </div>
 
+      {/* "kira · main" — ux.md §3.1 */}
+      <p className={styles.context}>
+        <span>kira</span>
+        <span className={styles.contextSep}>·</span>
+        <span>main</span>
+      </p>
+
       <nav aria-label="Navegação principal">
         <ul>{primary.map(item)}</ul>
       </nav>
@@ -67,6 +77,13 @@ export function Sidebar({ active, onNavigate, primary, outputs }: SidebarProps) 
           </nav>
         </>
       )}
+
+      {/* Rodapé — ux.md §3.1 */}
+      <div className={styles.footer}>
+        <span>{devName ?? 'dev'}</span>
+        <span className={styles.contextSep}>·</span>
+        <span>{mode ?? 'local'}</span>
+      </div>
     </aside>
   )
 }

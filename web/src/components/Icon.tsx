@@ -20,6 +20,7 @@ export type IconName =
   | 'check'
   | 'copy'
   | 'magnifier'
+  | 'panel'
 
 const paths: Record<IconName, ReactNode> = {
   motor: (
@@ -99,6 +100,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="7" cy="7" r="4.5" />
       <path d="M10.5 10.5 14 14" />
+    </>
+  ),
+  panel: (
+    <>
+      <rect x="2" y="2" width="12" height="12" rx="2" />
+      <path d="M9 2v12" />
     </>
   ),
 }
