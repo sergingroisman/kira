@@ -1,0 +1,195 @@
+/*
+ * Post — grade 26·1fr·74, gap 14, 40px entre posts.
+ *
+ * Origem:
+ * - Design (ux.md §4): grade 26 · 1fr · 74, gap 14, 40px entre posts.
+ * - Design (ux.md §4): ícone de tom 24px, título 15/600, evidência 13.5 em --fg-soft.
+ */
+
+.post {
+  margin-bottom: 40px; /* 40px entre posts — ux.md §4 */
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 26px 1fr 74px;
+  gap: 14px;
+  align-items: start;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg-default);
+  margin: 0;
+}
+
+.detail {
+  font-size: 13.5px;
+  color: var(--fg-soft);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time {
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+  text-align: right;
+  padding-top: 2px;
+}
+
+/* BodyFindings — achados com PromptField inline */
+.bodyFindings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.findingsList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.findingsList li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+
+.findingPkg {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-default);
+}
+
+.findingVer {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+.findingSev {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.sevCrit {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.promptInline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.promptInput {
+  flex: 1;
+  border: none;
+  background: var(--surface-canvas);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--fg-default);
+}
+
+.promptInput::placeholder {
+  color: var(--fg-subtle);
+}
+
+/* BodyAnswer — resposta com selo gerada + fontes */
+.bodyAnswer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.seloGerada {
+  align-self: flex-start;
+  font-size: var(--text-micro);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+  background: var(--surface-tint);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.answerText {
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--fg-default);
+  margin: 0;
+}
+
+.answerText code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--surface-sunken);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.sourcesList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.sourceItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+
+.sourceTitle {
+  color: var(--fg-default);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.sourceMeta {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+/* Placeholder para corpos C2 */
+.placeholder {
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+  font-style: italic;
+}

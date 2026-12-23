@@ -1,39 +1,61 @@
+/*
+ * Card — moldura base dos 8 corpos.
+ *
+ * Origem:
+ * - Design (ux.md §4): moldura 1px, raio 12, fundo --surface-sunken.
+ * - Design (ux.md §4): barra de tom 2px no topo (cor do tom: crit/wait/done/neutral).
+ * - Design (ux.md §4): padding 12-15px, rodapé 30px = fato + 1 verbo.
+ */
+
 .card {
-  background: var(--surface-card);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-}
-
-.dark {
-  background: var(--surface-dark);
-  border-color: var(--surface-dark);
-  color: var(--fg-on-dark);
-}
-
-.head {
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  padding: 12px 15px;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Barra de tom no topo — 2px na cor do estado */
+.bar {
+  height: 2px;
+  border-radius: 1px;
+  margin-bottom: -12px; /* cola no topo do card */
+}
+
+.barCrit { background: var(--danger); }
+.barWait { background: var(--warn); }
+.barDone { background: var(--ok); }
+.barNeutral { background: var(--border-strong); }
+
+/* Rodapé: fato calculado à esquerda, verbo à direita */
+.footer {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+  min-height: 30px;
+  font-size: var(--text-sm);
 }
 
-.title {
-  font-family: var(--font-ui);
-  font-size: var(--text-h2);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.meta {
+.footerFact {
+  color: var(--fg-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--fg-subtle);
+  font-size: var(--text-xs);
 }
 
-.dark .meta {
-  color: var(--fg-on-dark-muted);
+.footerVerb {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--fg-default);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: 0;
+}
+
+.footerVerb:hover {
+  color: var(--color-orange);
 }
