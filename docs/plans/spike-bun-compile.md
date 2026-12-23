@@ -31,4 +31,22 @@
 
 ## Veredito
 
-_(aguardando a rodada do dono)_
+**(spike executado pelo Hermes no VPS — Bun 1.5.0 linux-x64 — 23/12/2026; o dono
+pode confirmar o standalone no Windows com o .exe gerado por cross-compile)**
+
+| # | Medida | Resultado |
+|---|---|---|
+| 1 | Asset embutido (`import x from "./index.html" with { type: "file" }`) | ✅ **PROVADO** — o `/` serviu o HTML de dentro do executável |
+| 2 | Tamanho do binário | **161.192.464 B (~154 MiB)** linux · **162.598.912 B (~155 MiB)** windows (cross-compile `--target=bun-windows-x64`, 4,5 s) |
+| 3 | Startup (spawn → primeiro 200 no /api/health) | **26–29 ms** (3 amostras) |
+| 4 | Versão do Bun | **1.5.0** |
+| 5 | Standalone sem Bun na PATH | ✅ 200 com `PATH=/usr/bin:/bin` |
+
+**Veredito do spike: BOM → migra para B (server TS compilado).** Asset embute,
+startup de 26 ms, standalone de verdade, cross-compile de Windows a partir do
+Linux funciona. O preço na mesa: **~155 MiB por executável** (runtime Bun
+embutido) — é o custo da via de distribuição em binário único, e é aceitável
+para single-user local.
+
+**Decisão final: pendente do veto do dono** (ADR-0007 — "IA nunca aprova").
+Se o veto vier, C segue valendo e nada se perde: o spike é prova, não produto.

@@ -29,6 +29,13 @@ estabilidade da versão, tamanho do binário):
 
 ## Consequências
 
+- **ADENDO (23/12/2026 — spike executado, ver `docs/plans/spike-bun-compile.md`):**
+  o spike de `bun --compile` foi BOM (asset embutido provado, startup 26–29 ms,
+  standalone sem Bun na PATH, cross-compile de Windows a partir do Linux). **A
+  recomendação registrada é migra para (b)** — server TS compilado em executável
+  único, distribuição em 2 binários (kira.exe Rust + kira-server.exe TS). O preço
+  medido: ~155 MiB por executável (runtime Bun embutido). **A decisão final é do
+  dono** — veto pendente; C segue valendo até lá.
 - Adiar empacotamento NÃO é dívida desde que a DoD do F0 feche com a decisão final
   registrada aqui — sem spike, vira dívida silenciosa.
 - R0b1 (bin puro) e R0b2 (server + web estática) ficam inalterados por esta decisão.
