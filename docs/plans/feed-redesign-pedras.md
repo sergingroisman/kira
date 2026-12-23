@@ -12,6 +12,9 @@
 4. Dado ausente é `—` com a causa.
 5. **Regra do diff <400 linhas (ajuste do dono):** pedra que estourar quebra em
    C1/C2 (C1 = post+card genéricos + achados + resposta; C2 = os 6 corpos restantes).
+   *Exceção registrada 23/12: o dono ACEITOU POR ESCRITO a C2 em pedra única
+   (530 linhas de código+CSS > 400) — partir de novo em C2a/C2b é burocracia sem
+   benefício; a lição vale para as próximas pedras (medir o diff ANTES de commitar).*
 6. Testes visuais: o mock alterna estados (dev-only) — nada de fixture escondido.
 7. Responsivo <1440 px NÃO desenhado: overflow horizontal + pendência §8.10 registrada.
 
