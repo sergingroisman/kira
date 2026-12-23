@@ -39,7 +39,7 @@ export function Feed({ onOpenPost }: FeedProps) {
 
   // F1: o composer sincroniza DE VERDADE — o texto vira caso no server (ponte
   // offline); a notice é honesta sobre o que aconteceu, erro tagado incluso.
-  const sincronizar = (texto: string) => {
+  const syncCase = (texto: string) => {
     setSending(true)
     setNotice(null)
     void postProjectSync(texto)
@@ -89,7 +89,7 @@ export function Feed({ onOpenPost }: FeedProps) {
           setPrompt(value)
           setNotice(null)
         }}
-        onSubmit={sincronizar}
+        onSubmit={syncCase}
         inputRef={promptRef}
         notice={notice}
         placeholder="Descreva seu bug, cole um trecho de código ou aponte um item do board…"
@@ -265,7 +265,8 @@ function FeedContent({ data, onOpenPost }: FeedContentProps) {
         // fato fica de fora (precedente P5: contagem só com número real)
         if (entry.diagnostics && entry.diagnostics.summary.findings > 0) {
           const s = entry.diagnostics.summary
-          return `${s.found} de ${s.findings} âncora${s.findings !== 1 ? 's' : ''} encontrada${s.found !== 1 ? 's' : ''}`
+          // plural pela TOTAL de âncoras ("1 de 2 âncoras encontradas" lê no plural)
+          return `${s.found} de ${s.findings} âncora${s.findings !== 1 ? 's' : ''} encontrada${s.findings !== 1 ? 's' : ''}`
         }
         return undefined
       default:

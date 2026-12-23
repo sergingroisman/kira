@@ -45,7 +45,9 @@ function Shell() {
   const [railOpen, setRailOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { state } = useFeedContext()
-  const data = state.status === 'ready' ? state.data : null
+  // ready E offline: no offline o Feed mostra o último feed (stale) e o dossiê
+  // da coluna 3 acompanha — esvaziá-lo ali seria dessincronizar as colunas
+  const data = state.status === 'ready' || state.status === 'offline' ? state.data : null
   const selectedEntry =
     data?.entries.find((entry) => entry.id === selectedId) ?? null
 
