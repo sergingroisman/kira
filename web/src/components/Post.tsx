@@ -9,7 +9,9 @@
  */
 
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import type { FeedEntry } from '../lib/api'
+import { esperaDesde, esperaRotulo, kindIcon, stateTone } from '../lib/states'
 import { Icon } from './Icon'
 import { Card } from './Card'
 import { CommandCopy } from './CommandCopy'
@@ -22,33 +24,7 @@ type PostProps = {
   footerVerb?: string
 }
 
-// Mapeia kind → ícone (mesmo mapeamento do Feed.tsx antigo)
-const kindIcon: Record<FeedEntry['kind'], 'alert' | 'clock' | 'check' | 'magnifier' | 'branch' | 'target' | 'file' | 'books'> = {
-  findings: 'alert',
-  correction: 'clock',
-  approval: 'check',
-  answer: 'magnifier',
-  draft: 'branch',
-  goal: 'target',
-  staging: 'file',
-  source: 'books',
-}
-
-// Mapeia state → tom (para barra de cor no card)
-const stateTone: Record<FeedEntry['state'], 'crit' | 'wait' | 'done' | 'neutral'> = {
-  awaiting_human: 'wait',
-  awaiting_approval: 'wait',
-  awaiting_review: 'wait',
-  ok: 'done',
-  failed: 'crit',
-}
-
-// Rótulo da pílula de espera (ux.md §6): estado de card em idioma humano
-const esperaRotulo: Record<'awaiting_human' | 'awaiting_approval' | 'awaiting_review', string> = {
-  awaiting_human: 'aguarda você',
-  awaiting_approval: 'aguarda aprovação',
-  awaiting_review: 'aguarda revisão',
-}
+// Mapeia state → tom e rótulos de espera: importados de lib/states.ts (Pedra D)
 
 export function Post({ entry, footerFact, footerVerb }: PostProps) {
   const iconName = kindIcon[entry.kind]
@@ -93,6 +69,8 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
               <span className={styles.pill}>
                 <span className={styles.pillDot} aria-hidden="true" />
                 {esperaRotulo[entry.state]}
+                {/* Idade por extenso (ux.md §6) — derivada de awaiting_since NO render */}
+                {entry.awaiting_since ? ` · ${esperaDesde(entry.awaiting_since)}` : ''}
               </span>
             </div>
           )}
@@ -144,6 +122,10 @@ function PostBody({ entry }: { entry: FeedEntry }) {
  * - Mock (feed-mock.ts): findings-1 com items[3] (pkg, severity, scope).
  */
 function BodyFindings({ entry }: { entry: FeedEntry }) {
+  // P12 (aceito pelo dono, C1): o PromptField inline DIGITA — estado local.
+  // O envio real entra na F2; a notice é honesta sobre isso (ADR-0004).
+  const [texto, setTexto] = useState('')
+  const [notice, setNotice] = useState<ReactNode>(null)
   if (!entry.findings) return null
 
   return (
@@ -164,11 +146,17 @@ function BodyFindings({ entry }: { entry: FeedEntry }) {
 
       {/* PromptField inline — conversa dentro do card, não composer global */}
       <PromptField
-        value=""
-        onChange={() => {}}
-        onSubmit={() => {}}
+        value={texto}
+        onChange={(value) => {
+          setTexto(value)
+          setNotice(null)
+        }}
+        onSubmit={() =>
+          setNotice('O Motor entra na fase F2 — nada foi enviado. O texto fica no campo.')
+        }
         placeholder="Perguntar sobre estes achados…"
         chips={undefined}
+        notice={notice}
       />
     </div>
   )

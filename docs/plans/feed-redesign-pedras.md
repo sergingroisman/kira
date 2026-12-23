@@ -71,7 +71,9 @@ DoD: 8 corpos do mock · rodapé fato+um verbo · card nenhum executa · zero HE
 
 ## Pedra D — Estados + idade de espera
 
-Base: ui.md §6 + ux-kombai §7. Muda: `lib/states.ts` + pílula de espera.
+Base: ux.md §6 (tons e estados) + ux-kombai §7/§10 (checklist e contrato de
+estados; a referência original "ui.md §6" era morta — corrigida em 23/12 antes
+de codar). Muda: `lib/states.ts` + pílula de espera.
 1. Os 6 estados do sistema (carregando, vazio com ação, erro com ação, parcial,
    sem dado `—` com causa, **offline com idade — ADIADO PARA F1 (ajuste do dono):
    o mock assume SEMPRE online**) via convenção única de `lib/states.ts`.

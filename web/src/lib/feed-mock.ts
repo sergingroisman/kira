@@ -215,6 +215,86 @@ export const mockFeed: FeedPayload = {
   ],
 }
 
+/**
+ * Mock alternado (Pedra D) — estados fora do estado feliz, dev-only via ?mock=alt.
+ * Prova dos estados de sistema e de espera: achados com scan FALHADO (dado
+ * ausente é honesto: sem corpo, fact `—`), correção resolvida (ok), rascunho
+ * em revisão e staging aguardando você (idade por extenso na pílula).
+ */
+export const mockFeedAlt: FeedPayload = {
+  ...mockFeed,
+  entries: [
+    {
+      id: 'findings-fail',
+      kind: 'findings',
+      title: 'Achados críticos em pacotes',
+      detail: 'scan falhou: disco cheio · retry na próxima rodada',
+      time: '5 min',
+      state: 'failed',
+      awaiting_since: null,
+      sources: [],
+    },
+    {
+      id: 'correction-ok',
+      kind: 'correction',
+      title: 'Causa raiz prevista no item 4821',
+      detail: 'src/ado/client.rs · confiança 0,72 · 3 arquivos de contexto',
+      time: '2 h',
+      state: 'ok',
+      awaiting_since: null,
+      sources: [],
+      correction: {
+        options: [
+          { text: 'Renovar o token antes do retry', suggested: true },
+          { text: 'Aumentar o backoff para 3 tentativas' },
+          { text: 'Não alterar agora, só registrar no wiki' },
+        ],
+      },
+    },
+    {
+      id: 'draft-review',
+      kind: 'draft',
+      title: 'Rascunho do PR #128 pronto',
+      detail: 'sem push, sem rede · base main',
+      time: '31 min',
+      state: 'awaiting_review',
+      awaiting_since: '2026-12-23T14:22:00Z',
+      sources: [],
+      draft: {
+        files: [
+          { path: 'src/ado/client.rs', additions: 12, deletions: 4 },
+          { path: 'src/ado/retry.rs', additions: 6, deletions: 0 },
+          { path: 'tests/ado_timeout.rs', additions: 38, deletions: 2 },
+        ],
+      },
+    },
+    {
+      id: 'staging-wait',
+      kind: 'staging',
+      title: 'Páginas novas em staging de wiki',
+      detail: '.kira/wiki-staging/ · promoção é humana',
+      time: '1 h',
+      state: 'awaiting_human',
+      awaiting_since: '2026-12-23T13:53:00Z',
+      sources: [],
+      staging: {
+        pages: [
+          {
+            path: 'bugs/ado-timeout.md',
+            trecho: 'O timeout do ADO acontece no retry porque o token é montado antes do refresh.',
+            ancoras: ['src/ado/client.rs:118', 'chamada 11 de 50'],
+          },
+          {
+            path: 'padroes.md',
+            trecho: 'Erro acionável sempre carrega remediation — sem remediation não é acionável.',
+            ancoras: ['src/report.rs'],
+          },
+        ],
+      },
+    },
+  ],
+}
+
 export const mockItemDetail: ItemDetail = {
   command: 'kira approve 4821',
   effects: [

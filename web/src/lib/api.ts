@@ -198,9 +198,13 @@ export async function getFeed(signal?: AbortSignal): Promise<FeedPayload> {
     return { ...payload, source: 'api' }
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
-    // Fallback para mock quando API não existe (F0) ou falha
-    const { mockFeed } = await import('./feed-mock')
-    return { ...mockFeed, source: 'mock' }
+    // Fallback para mock quando API não existe (F0) ou falha.
+    // ?mock=alt (dev-only, Pedra D): alterna para o mock de estados variados —
+    // nada de fixture escondido, é o parâmetro da URL.
+    const params = new URLSearchParams(window.location.search)
+    const { mockFeed, mockFeedAlt } = await import('./feed-mock')
+    const mock = params.get('mock') === 'alt' ? mockFeedAlt : mockFeed
+    return { ...mock, source: 'mock' }
   }
 }
 
