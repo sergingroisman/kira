@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FeedEntry } from '../lib/api'
-import { esperaDesde, esperaRotulo, kindIcon, stateTone } from '../lib/states'
+import { waitingLabel, waitingSince, kindIcon, stateTone } from '../lib/states'
 import { Icon } from './Icon'
 import { Card } from './Card'
 import { CommandCopy } from './CommandCopy'
@@ -68,9 +68,9 @@ export function Post({ entry, footerFact, footerVerb }: PostProps) {
             <div className={styles.actions}>
               <span className={styles.pill}>
                 <span className={styles.pillDot} aria-hidden="true" />
-                {esperaRotulo(entry.kind, entry.state)}
+                {waitingLabel(entry.kind, entry.state)}
                 {/* Idade por extenso (ux.md §6) — derivada de awaiting_since NO render */}
-                {entry.awaiting_since ? ` · ${esperaDesde(entry.awaiting_since)}` : ''}
+                {entry.awaiting_since ? ` · ${waitingSince(entry.awaiting_since)}` : ''}
               </span>
             </div>
           )}
@@ -124,7 +124,7 @@ function PostBody({ entry }: { entry: FeedEntry }) {
 function BodyFindings({ entry }: { entry: FeedEntry }) {
   // P12 (aceito pelo dono, C1): o PromptField inline DIGITA — estado local.
   // O envio real entra na F2; a notice é honesta sobre isso (ADR-0004).
-  const [texto, setTexto] = useState('')
+  const [prompt, setPrompt] = useState('')
   const [notice, setNotice] = useState<ReactNode>(null)
   if (!entry.findings) return null
 
@@ -146,9 +146,9 @@ function BodyFindings({ entry }: { entry: FeedEntry }) {
 
       {/* PromptField inline — conversa dentro do card, não composer global */}
       <PromptField
-        value={texto}
+        value={prompt}
         onChange={(value) => {
-          setTexto(value)
+          setPrompt(value)
           setNotice(null)
         }}
         onSubmit={() =>
@@ -209,8 +209,8 @@ function BodyAnswer({ entry }: { entry: FeedEntry }) {
 function BodyCorrection({ entry }: { entry: FeedEntry }) {
   const options = entry.correction?.options ?? []
   // Sem `suggested` declarado, a seleção inicial é a primeira opção (índice 0)
-  const sugerido = Math.max(options.findIndex((op) => op.suggested), 0)
-  const [voto, setVoto] = useState(sugerido)
+  const suggestedIdx = Math.max(options.findIndex((op) => op.suggested), 0)
+  const [vote, setVote] = useState(suggestedIdx)
   if (options.length === 0) return null
 
   return (
@@ -220,8 +220,8 @@ function BodyCorrection({ entry }: { entry: FeedEntry }) {
           <input
             type="radio"
             name={`correction-${entry.id}`}
-            checked={voto === idx}
-            onChange={() => setVoto(idx)}
+            checked={vote === idx}
+            onChange={() => setVote(idx)}
           />
           <span className={styles.correctionText}>{op.text}</span>
           {op.suggested && <span className={styles.correctionTag}>sugerido</span>}
@@ -270,8 +270,8 @@ function BodyDraft({ entry }: { entry: FeedEntry }) {
   return (
     <ul className={styles.diffList}>
       {entry.draft.files.map((file) => {
-        const mudancas = file.additions + file.deletions
-        const pctAdd = mudancas > 0 ? (file.additions / mudancas) * 100 : 100
+        const changes = file.additions + file.deletions
+        const pctAdd = changes > 0 ? (file.additions / changes) * 100 : 100
         return (
           <li key={file.path} className={styles.diffRow}>
             <span className={styles.diffPath}>{file.path}</span>

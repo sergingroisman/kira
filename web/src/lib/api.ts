@@ -199,11 +199,12 @@ export async function getFeed(signal?: AbortSignal): Promise<FeedPayload> {
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
     // Fallback para mock quando API não existe (F0) ou falha.
-    // ?mock=alt (dev-only, Pedra D): alterna para o mock de estados variados —
-    // nada de fixture escondido, é o parâmetro da URL.
+    // ?mock=alt: mock de estados variados, SÓ em dev (guard do dono, Pedra D —
+    // em prod a URL com ?mock=alt não altera o feed).
     const params = new URLSearchParams(window.location.search)
+    const useAltMock = import.meta.env.DEV && params.get('mock') === 'alt'
     const { mockFeed, mockFeedAlt } = await import('./feed-mock')
-    const mock = params.get('mock') === 'alt' ? mockFeedAlt : mockFeed
+    const mock = useAltMock ? mockFeedAlt : mockFeed
     return { ...mock, source: 'mock' }
   }
 }

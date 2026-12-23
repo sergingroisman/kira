@@ -13,7 +13,7 @@
 
 import type { FeedKind, FeedState, FeedTone } from './api'
 
-type IconeCorpo =
+type BodyIcon =
   | 'alert'
   | 'clock'
   | 'check'
@@ -33,13 +33,13 @@ export const stateTone: Record<FeedState, FeedTone> = {
 }
 
 // Os 3 estados que esperam alguém — ux.md §6 ("O Feed só mostra os três de espera")
-export type EstadoEspera = Extract<
+export type WaitingState = Extract<
   FeedState,
   'awaiting_human' | 'awaiting_approval' | 'awaiting_review'
 >
 
 // Rótulo por state — fallback para corpos fora da lista de espera do §6
-const esperaRotuloPorEstado: Record<EstadoEspera, string> = {
+const labelByState: Record<WaitingState, string> = {
   awaiting_human: 'aguarda você',
   awaiting_approval: 'aguarda aprovação',
   awaiting_review: 'aguarda revisão',
@@ -53,7 +53,7 @@ const esperaRotuloPorEstado: Record<EstadoEspera, string> = {
  * (ux-kombai §4, que amarra rótulo ao state, é evidência RE, não spec —
  * design congelado vence; divergência registrada pelo judge da Pedra D.)
  */
-const esperaRotuloPorCorpo: Partial<Record<FeedKind, string>> = {
+const labelByKind: Partial<Record<FeedKind, string>> = {
   findings: 'aguarda você',
   approval: 'aguarda você',
   staging: 'aguarda você',
@@ -61,12 +61,12 @@ const esperaRotuloPorCorpo: Partial<Record<FeedKind, string>> = {
   draft: 'aguarda revisão',
 }
 
-export function esperaRotulo(kind: FeedKind, state: EstadoEspera): string {
-  return esperaRotuloPorCorpo[kind] ?? esperaRotuloPorEstado[state]
+export function waitingLabel(kind: FeedKind, state: WaitingState): string {
+  return labelByKind[kind] ?? labelByState[state]
 }
 
 // kind → ícone do post (ux.md §4; mapeamento herdado do Feed.tsx antigo)
-export const kindIcon: Record<FeedKind, IconeCorpo> = {
+export const kindIcon: Record<FeedKind, BodyIcon> = {
   findings: 'alert',
   correction: 'clock',
   approval: 'check',
@@ -82,7 +82,7 @@ export const kindIcon: Record<FeedKind, IconeCorpo> = {
  * ("aguardando desde 14:06 · 48 min"). Relógio SÓ no render (a idade nunca
  * mora no mock — contrato); horário em UTC (decisão da Pedra B).
  */
-export function esperaDesde(awaiting_since: string): string {
+export function waitingSince(awaiting_since: string): string {
   const desde = new Date(awaiting_since)
   if (Number.isNaN(desde.getTime())) return ''
   const agora = new Date()
