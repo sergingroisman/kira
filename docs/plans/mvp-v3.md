@@ -111,3 +111,10 @@ responsivo <1440px (§8.10) · UI Rotinas/Conexões/Configurações (telas 7-9) 
 d3.1-nano no roteamento (pós-M2) · embeddings no RAG · cron completo no parser ·
 UI de agendas além da API · companion no dashboard v1 · auto-update do bin com
 signerCheck (padrão elevate.exe).
+
+Dívidas registradas na revisão da F2b (não implementadas aqui):
+- localização/endpoint da Oxylabs — docs se contradizem (developers.oxylabs.io);
+  o dono decide com chamada real; hoje o código usa webapi.oxylabs.io/v1/search.
+- `server/tests/store.test.ts:91` usa relógio de parede (pré-existente da F1).
+- `claimRound` com INSERT concorrente não é tagado (corrida multi-processo:
+  unique constraint crua vazaria erro não acionável).

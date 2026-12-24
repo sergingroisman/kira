@@ -305,57 +305,66 @@ export async function runRound(
       eventAt(),
     );
 
-    // (f) posts: regeneração apaga os anteriores do case e troca pelos novos.
-    db.query("DELETE FROM feed_entries WHERE case_id = ?").run(caseId);
-    const time = relativeTime(nowIso, now);
-    const inserted: RoundPost[] = [];
-    for (let index = 0; index < posts.length; index++) {
-      const post = posts[index]!;
-      const id = `post-${caseId}-${index + 1}`;
-      const detail = post.summary.replace(/\s+/g, " ").trim();
-      const sources: Source[] = [
-        { url: post.url, title: post.title, og_image: null },
-      ];
-      createFeedEntry(db, {
-        id,
-        caseId,
-        kind: "source",
-        title: post.title,
-        detail,
-        time,
-        state: "ok",
-        awaitingSince: null,
-        sources,
-        body: null,
-      });
-      inserted.push({
-        id,
-        kind: "source",
-        title: post.title,
-        detail,
-        time,
-        state: "ok",
-        awaiting_since: null,
-        sources,
-      });
-    }
+    // (f)-(h) publicação ATÔMICA: DELETE dos posts anteriores + INSERTs dos
+    // novos + finishRound(succeeded) + evento final numa ÚNICA transação SQLite.
+    // Se um erro/crash ocorrer no meio (depois do DELETE, antes de todos os
+    // INSERTs), o rollback automático restaura os posts antigos e o catch decide
+    // restaurar a rodada (ou marcar failed) — nunca deixa N posts parciais com
+    // round succeeded/contadores dessincronizados. Os helpers (createFeedEntry,
+    // finishRound, appendEvent) usam o mesmo db e participam da transação.
+    const publish = db.transaction((): RoundPost[] => {
+      db.query("DELETE FROM feed_entries WHERE case_id = ?").run(caseId);
+      const time = relativeTime(nowIso, now);
+      const inserted: RoundPost[] = [];
+      for (let index = 0; index < posts.length; index++) {
+        const post = posts[index]!;
+        const id = `post-${caseId}-${index + 1}`;
+        const detail = post.summary.replace(/\s+/g, " ").trim();
+        const sources: Source[] = [
+          { url: post.url, title: post.title, og_image: null },
+        ];
+        createFeedEntry(db, {
+          id,
+          caseId,
+          kind: "source",
+          title: post.title,
+          detail,
+          time,
+          state: "ok",
+          awaitingSince: null,
+          sources,
+          body: null,
+        });
+        inserted.push({
+          id,
+          kind: "source",
+          title: post.title,
+          detail,
+          time,
+          state: "ok",
+          awaiting_since: null,
+          sources,
+        });
+      }
 
-    // (h) sucesso: fecha a rodada e registra o evento final na trilha do case.
-    finishRound(
-      db,
-      claim.row.id,
-      "succeeded",
-      inserted.length,
-      researchCount,
-      caseId,
-      now,
-    );
-    appendEvent(
-      db,
-      caseId,
-      `rodada concluída (gatilho: ${trigger})`,
-      eventAt(),
-    );
+      finishRound(
+        db,
+        claim.row.id,
+        "succeeded",
+        inserted.length,
+        researchCount,
+        caseId,
+        now,
+      );
+      appendEvent(
+        db,
+        caseId,
+        `rodada concluída (gatilho: ${trigger})`,
+        eventAt(),
+      );
+      return inserted;
+    });
+    const inserted = publish();
     const round = getRoundById(db, claim.row.id) ?? claim.row;
     return { ok: true, round, caseId, posts: inserted };
   } catch (cause) {

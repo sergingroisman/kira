@@ -1,7 +1,7 @@
 /// feed/research.ts — pesquisa web da rodada (Oxylabs, ADR-0012 §4).
 /// KIRA_OXYLABS_KEY é lida SÓ aqui (única env que research lê). Erros tagados
 /// com causa + remediation (chave ausente, HTTP, timeout); nunca valor inventado.
-/// endpoint/shape verificados nos docs Oxylabs (developers.oxylabs.io/products/web-api/search), 23/12/2026
+/// endpoint/shape verificados nos docs (23/12/2026); campo location: doc contraditória — dívida registrada (mvp-v3 §7)
 /// — a resposta traz results[] com { title, url, outline, metadata.position }.
 
 export type ResearchHit = { url: string; title: string };
