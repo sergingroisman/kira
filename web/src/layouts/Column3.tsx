@@ -111,19 +111,26 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
           </button>
 
           <div className={styles['rail-numbers']}>
-            {/* cause !== null: aria-label leva a causa (title é só mouse);
-                cause === null: valor real já é texto acessível, sem aria-label */}
+            {/* cause !== null: o texto é só "—", então o span vira role="img"
+                (ARIA 1.2 proíbe aria-label em generic) e anuncia a causa no
+                aria-label; cause === null: valor real acessível, sem role/aria */}
             <span
               title={nextRoundFmt.cause ?? undefined}
+              role={nextRoundFmt.cause !== null ? 'img' : undefined}
               aria-label={nextRoundFmt.cause ?? undefined}
             >
               {nextRoundFmt.value}
             </span>
-            <span title={calls.cause ?? undefined} aria-label={calls.cause ?? undefined}>
+            <span
+              title={calls.cause ?? undefined}
+              role={calls.cause !== null ? 'img' : undefined}
+              aria-label={calls.cause ?? undefined}
+            >
               {calls.value}
             </span>
             <span
               title={roundsFmt.cause ?? undefined}
+              role={roundsFmt.cause !== null ? 'img' : undefined}
               aria-label={roundsFmt.cause ?? undefined}
             >
               {roundsFmt.value}
@@ -169,11 +176,13 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
           </header>
 
           {/* Rail aberto rotula completo (ux.md §9, Q4): zero real é "0",
-              ausência é "—" com a causa no tooltip */}
+              ausência é "—" com a causa no tooltip; na ausência o item vira
+              role="img" (aria-label não é válido em span generic, ARIA 1.2) */}
           <div className={styles['rail-status']}>
             <span
               className={styles['rail-status-item']}
               title={roundsFmt.cause ?? undefined}
+              role={roundsFmt.cause !== null ? 'img' : undefined}
               aria-label={roundsFmt.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>rodadas hoje</span>
@@ -182,6 +191,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
             <span
               className={styles['rail-status-item']}
               title={calls.cause ?? undefined}
+              role={calls.cause !== null ? 'img' : undefined}
               aria-label={calls.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>chamadas de LLM</span>
@@ -190,6 +200,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
             <span
               className={styles['rail-status-item']}
               title={nextRoundFmt.cause ?? undefined}
+              role={nextRoundFmt.cause !== null ? 'img' : undefined}
               aria-label={nextRoundFmt.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>próxima rodada</span>

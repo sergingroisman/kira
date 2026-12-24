@@ -266,11 +266,10 @@ Registro da decisão e dos valores medidos:
    (hover do verbo) → **#b6510a** como novo token de texto âmbar (5,04–4,81) —
    marca/fundos laranja (#ff7a1a) ficam: forma, não texto. Preço aceito pelo dono:
    o laranja vira âmbar queimado nos usos de TEXTO. Dívida de laranja/ícone no
-   mesmo tom, COM NÚMEROS (judge, auditoria do lote, 23/12): `.stripNumber`
-   (Feed.module.css) usa laranja como TEXTO sobre warn-bg = 2,43:1 (regra ≥4,5:1
-   para rótulo de estado); `.cursor` da marca (Logo.module.css) = 2,49:1 —
+   mesmo tom, COM NÚMEROS (judge, auditoria do lote, 23/12): `.ico`
+   (Feed.module.css, ícone laranja sobre warn-bg) = 2,43:1 — não-textual abaixo
+   do 3:1 (WCAG 1.4.11); `.cursor` da marca (Logo.module.css) = 2,49:1 —
    CLASSIFICADO como FORMA (glifo da marca, sustentado pela forma como os demais
    pares da marca) e NÃO entra na dívida de texto; ícones laranja de
-   Chip.module.css, Feed.module.css e Sidebar.module.css ficam abaixo do 3:1 de
-   contraste não-textual (WCAG 1.4.11). Ajuste desses pontos = mesmo lote futuro
-   de contraste, quando o canvas AA-Z validar os valores.
+   Chip.module.css e Sidebar.module.css — sob suspeita do 3:1, fundo real ainda
+   não conferido (a validar no mesmo lote futuro de contraste).
