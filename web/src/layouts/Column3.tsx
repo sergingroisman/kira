@@ -111,9 +111,23 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
           </button>
 
           <div className={styles['rail-numbers']}>
-            <span title={nextRoundFmt.cause ?? undefined}>{nextRoundFmt.value}</span>
-            <span title={calls.cause ?? undefined}>{calls.value}</span>
-            <span title={roundsFmt.cause ?? undefined}>{roundsFmt.value}</span>
+            {/* cause !== null: aria-label leva a causa (title é só mouse);
+                cause === null: valor real já é texto acessível, sem aria-label */}
+            <span
+              title={nextRoundFmt.cause ?? undefined}
+              aria-label={nextRoundFmt.cause ?? undefined}
+            >
+              {nextRoundFmt.value}
+            </span>
+            <span title={calls.cause ?? undefined} aria-label={calls.cause ?? undefined}>
+              {calls.value}
+            </span>
+            <span
+              title={roundsFmt.cause ?? undefined}
+              aria-label={roundsFmt.cause ?? undefined}
+            >
+              {roundsFmt.value}
+            </span>
           </div>
 
           <button
@@ -160,6 +174,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
             <span
               className={styles['rail-status-item']}
               title={roundsFmt.cause ?? undefined}
+              aria-label={roundsFmt.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>rodadas hoje</span>
               <span className={styles['rail-status-value']}>{roundsFmt.value}</span>
@@ -167,6 +182,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
             <span
               className={styles['rail-status-item']}
               title={calls.cause ?? undefined}
+              aria-label={calls.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>chamadas de LLM</span>
               <span className={styles['rail-status-value']}>{calls.value}</span>
@@ -174,6 +190,7 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
             <span
               className={styles['rail-status-item']}
               title={nextRoundFmt.cause ?? undefined}
+              aria-label={nextRoundFmt.cause ?? undefined}
             >
               <span className={styles['rail-status-label']}>próxima rodada</span>
               <span className={styles['rail-status-value']}>{nextRoundFmt.value}</span>
