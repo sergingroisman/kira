@@ -20,6 +20,8 @@ import {
 import { buildTriageRequest, writeTriageRequest } from "../spawn/request";
 import { runTriage } from "../spawn/runner";
 import { readTriageReport, type TriageReport } from "../spawn/report";
+import type { LlmProvider } from "../llm";
+import type { ResearchProvider } from "../feed/research";
 
 export type ServerContext = {
   db: Database;
@@ -28,6 +30,9 @@ export type ServerContext = {
   binPath: string;
   /** relógio injetável — testes herméticos passam data fixa; ausente = relógio do server */
   now?: () => Date;
+  /** providers injetáveis (testes herméticos usam fake; ausente = real) */
+  llm?: LlmProvider;
+  research?: ResearchProvider;
 };
 
 const MAX_TEXT_LENGTH = 10_000;
@@ -66,7 +71,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
     // 1. caso nasce com awaiting_approval + generation (decisão 4 do mvp-v3)
     const generation = nextGeneration(ctx.db);
     const caseId = createCase(ctx.db, { text, repoRoot, generation });
-    appendEvent(ctx.db, caseId, "sync");
+    appendEvent(ctx.db, caseId, "sync", nowIso());
 
     // 2. request.json POR ARQUIVOS em .kira/spawn/<generation>/
     const spawnDir = join(ctx.stateDir, "spawn", String(generation));
@@ -86,13 +91,13 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
       reportError =
         cause instanceof Error ? cause.message : "report ilegível";
     }
-    appendEvent(ctx.db, caseId, "triage");
+    appendEvent(ctx.db, caseId, "triage", nowIso());
 
     if (spawn.error || !report || report.status === "error") {
       // Erro tagado (bin ausente, report inválido, status error): caso failed
       // com remediation na tela — nunca 500 cru nem caso órfão (judge F1a).
       updateCaseReport(ctx.db, caseId, reportPath, "failed");
-      appendEvent(ctx.db, caseId, "falhou");
+      appendEvent(ctx.db, caseId, "falhou", nowIso());
       createFeedEntry(ctx.db, {
         id: `diagnostics-${caseId}`,
         caseId,
@@ -126,7 +131,7 @@ export const diagnosticsRoutes = (ctx: ServerContext) => {
 
     // 4. caso ok — a pílula de estado segue "aguarda você" (§3.3/§6)
     updateCaseReport(ctx.db, caseId, reportPath, "awaiting_approval");
-    appendEvent(ctx.db, caseId, "aguardando aprovação");
+    appendEvent(ctx.db, caseId, "aguardando aprovação", nowIso());
     createFeedEntry(ctx.db, {
       id: `diagnostics-${caseId}`,
       caseId,

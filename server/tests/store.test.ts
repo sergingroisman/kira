@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 describe("migrate", () => {
-  test("migrations 1+2 são idempotentes (2 boot não quebra; user_version = 2)", () => {
+  test("migrations 1+2+3 são idempotentes (2 boot não quebra; user_version = 3)", () => {
     const db = openDb();
     migrate(db);
     migrate(db);
     const v = db.query("PRAGMA user_version").get() as { user_version: number };
-    expect(v.user_version).toBe(2);
+    expect(v.user_version).toBe(3);
   });
 });
 
@@ -61,9 +61,9 @@ describe("cases", () => {
     const db = openDb();
     migrate(db);
     const id = createCase(db, { text: "x", generation: 1 });
-    appendEvent(db, id, "sync");
-    appendEvent(db, id, "triage");
-    appendEvent(db, id, "aguardando aprovação");
+    appendEvent(db, id, "sync", "2026-12-23T12:00:00.000Z");
+    appendEvent(db, id, "triage", "2026-12-23T12:00:01.000Z");
+    appendEvent(db, id, "aguardando aprovação", "2026-12-23T12:00:02.000Z");
     const trail = listEvents(db, id);
     expect(trail.map((t) => t.evento)).toEqual([
       "sync",

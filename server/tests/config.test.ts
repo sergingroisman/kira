@@ -75,9 +75,15 @@ vazio = ""
 });
 
 describe("feedConfigFromDoc / parseFeedConfig", () => {
-  test("lê calls_max (int) e model (string)", () => {
-    const config = parseFeedConfig("[feed]\ncalls_max = 50\nmodel = \"qwen3.5:4b\"\n");
-    expect(config).toEqual({ calls_max: 50, model: "qwen3.5:4b" });
+  test("lê calls_max (int), model (string) e topics (string separada por vírgula)", () => {
+    const config = parseFeedConfig(
+      '[feed]\ncalls_max = 50\nmodel = "qwen3.5:4b"\ntopics = " rust , bun , arquitetura "\n',
+    );
+    expect(config).toEqual({
+      calls_max: 50,
+      model: "qwen3.5:4b",
+      topics: ["rust", "bun", "arquitetura"],
+    });
   });
 
   test("sem [feed] ou sem calls_max inteiro → null (honesto)", () => {
@@ -88,10 +94,11 @@ describe("feedConfigFromDoc / parseFeedConfig", () => {
     expect(feedConfigFromDoc({ feed: { calls_max: -1 } })).toBeNull();
   });
 
-  test("sem model → model null (não inventa tag)", () => {
+  test("sem model → model null; sem topics → lista vazia (não inventa tag)", () => {
     expect(parseFeedConfig("[feed]\ncalls_max = 10\n")).toEqual({
       calls_max: 10,
       model: null,
+      topics: [],
     });
   });
 });
@@ -106,6 +113,10 @@ describe("loadFeedConfig", () => {
       join(tmp, "config.toml"),
       '[feed]\ncalls_max = 50\nmodel = "qwen3.5:4b"\n',
     );
-    expect(loadFeedConfig(tmp)).toEqual({ calls_max: 50, model: "qwen3.5:4b" });
+    expect(loadFeedConfig(tmp)).toEqual({
+      calls_max: 50,
+      model: "qwen3.5:4b",
+      topics: [],
+    });
   });
 });

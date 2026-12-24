@@ -48,10 +48,10 @@ function makeApp(now: Date) {
 }
 
 describe("migrate — migration 2", () => {
-  test("idempotente: rodar migrate 2× mantém user_version = 2", () => {
+  test("idempotente: rodar migrate 2× mantém user_version = 3", () => {
     migrate(db);
     const version = db.query("PRAGMA user_version").get() as { user_version: number };
-    expect(version.user_version).toBe(2);
+    expect(version.user_version).toBe(3);
 
     const tables = db
       .query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -74,6 +74,10 @@ describe("migrate — migration 2", () => {
       "finished_at",
       "lease_until",
       "created_at",
+      "case_id",
+      "trigger",
+      "posts_count",
+      "research_count",
     ]);
   });
 });

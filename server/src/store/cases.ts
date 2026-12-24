@@ -67,14 +67,23 @@ export function nextGeneration(db: Database): number {
 
 export function createCase(
   db: Database,
-  input: { text: string; repoRoot?: string; generation: number },
+  input: {
+    text: string;
+    repoRoot?: string;
+    generation: number;
+    /// F2b: caso de rodada nasce 'ok' (não é triage); default F1 intacto.
+    state?: "awaiting_approval" | "ok";
+    /// relógio injetado (ISO) — fixture hermética; ausente = nowIso() (F1).
+    now?: string;
+  },
 ): number {
-  const now = nowIso();
+  const now = input.now ?? nowIso();
+  const state = input.state ?? "awaiting_approval";
   const result = db
     .query(
-      "INSERT INTO cases (generation, state, text, repo_root, awaiting_since, created_at) VALUES (?, 'awaiting_approval', ?, ?, ?, ?)",
+      "INSERT INTO cases (generation, state, text, repo_root, awaiting_since, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run(input.generation, input.text, input.repoRoot ?? null, now, now);
+    .run(input.generation, state, input.text, input.repoRoot ?? null, now, now);
   return Number(result.lastInsertRowid);
 }
 
@@ -136,12 +145,19 @@ export function listFeedEntries(db: Database): FeedEntryRow[] {
     .all() as FeedEntryRow[];
 }
 
-export function appendEvent(db: Database, caseId: number, label: string): void {
+/// Registra evento na trilha. `at` é OBRIGATÓRIO (regra da F2a): o store é
+/// puro; o relógio (nowIso()/now injetado) entra pela borda do call site.
+export function appendEvent(
+  db: Database,
+  caseId: number,
+  label: string,
+  at: string,
+): void {
   db.query("INSERT INTO events (case_id, at, label, created_at) VALUES (?, ?, ?, ?)").run(
     caseId,
-    nowIso(),
+    at,
     label,
-    nowIso(),
+    at,
   );
 }
 

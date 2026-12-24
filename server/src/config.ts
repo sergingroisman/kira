@@ -13,6 +13,9 @@ export type TomlDocument = Record<string, Record<string, TomlScalar>>;
 export type FeedConfig = {
   calls_max: number;
   model: string | null;
+  /// tópicos da pesquisa — string separada por vírgula no TOML (parser sem
+  /// arrays, decisão da F2a); split + trim aqui, nunca no call site.
+  topics: string[];
 };
 
 /// Erro tagado do parser — sempre com remediation dizendo o formato aceito.
@@ -147,7 +150,15 @@ export function feedConfigFromDoc(doc: TomlDocument): FeedConfig | null {
   const modelValue = section.model;
   const model =
     typeof modelValue === "string" && modelValue.length > 0 ? modelValue : null;
-  return { calls_max: callsMax, model };
+  const topicsValue = section.topics;
+  const topics =
+    typeof topicsValue === "string"
+      ? topicsValue
+          .split(",")
+          .map((topic) => topic.trim())
+          .filter((topic) => topic.length > 0)
+      : [];
+  return { calls_max: callsMax, model, topics };
 }
 
 /// Parser puro de config do feed a partir do texto TOML.

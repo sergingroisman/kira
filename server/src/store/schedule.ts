@@ -26,6 +26,10 @@ export type RoundRow = {
   finished_at: string | null;
   lease_until: string | null;
   created_at: string;
+  case_id: number | null;
+  trigger: string;
+  posts_count: number | null;
+  research_count: number | null;
 };
 
 type ScheduleDbRow = Omit<Schedule, "enabled"> & { enabled: number };
@@ -335,12 +339,15 @@ function zonedWallTimeToUtc(
   return new Date(Math.max(...candidates));
 }
 
-/// Próxima ocorrência de HH:MM no fuso da rotina, estritamente depois de `now`.
-/// Se o horário de hoje já passou (ou é exatamente agora), cai para o dia
-/// seguinte no calendário local da rotina — cruzamento de meia-noite é do TZ.
-function nextOccurrence(now: Date, time: ScheduleTime, timeZone: string): Date {
+/// Ocorrência de HH:MM no DIA LOCAL de `now` (TZ da rotina), já em UTC. É a
+/// base do nextOccurrence e do tick do scheduler (mesma semântica de DST).
+export function localOccurrence(
+  now: Date,
+  time: ScheduleTime,
+  timeZone: string,
+): Date {
   const local = localParts(now, timeZone);
-  let candidate = zonedWallTimeToUtc(
+  return zonedWallTimeToUtc(
     local.year,
     local.month,
     local.day,
@@ -348,6 +355,14 @@ function nextOccurrence(now: Date, time: ScheduleTime, timeZone: string): Date {
     time.minute,
     timeZone,
   );
+}
+
+/// Próxima ocorrência de HH:MM no fuso da rotina, estritamente depois de `now`.
+/// Se o horário de hoje já passou (ou é exatamente agora), cai para o dia
+/// seguinte no calendário local da rotina — cruzamento de meia-noite é do TZ.
+function nextOccurrence(now: Date, time: ScheduleTime, timeZone: string): Date {
+  const local = localParts(now, timeZone);
+  let candidate = localOccurrence(now, time, timeZone);
   if (candidate.getTime() <= now.getTime()) {
     const nextLocalDay = new Date(Date.UTC(local.year, local.month - 1, local.day + 1));
     candidate = zonedWallTimeToUtc(

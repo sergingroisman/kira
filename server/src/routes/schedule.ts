@@ -1,7 +1,7 @@
 /// routes/schedule.ts — CRUD API-first de rotinas (ADR-0003 §Decisão 5, F2a):
-/// POST/GET /api/schedule e PATCH /api/schedule/:id. Sem UI (tela Rotinas é
-/// fatia futura) e sem disparo de rodada (motor/gatilhos entram na F2b):
-/// estas rotas só persistem a agenda que o usuário criou.
+/// POST/GET /api/schedule e PATCH /api/schedule/:id; F2b acrescenta
+/// POST /api/schedule/:id/run ("rodar agora", síncrono — ADR-0012 §7). Sem UI
+/// (tela Rotinas é fatia futura).
 
 import { Hono } from "hono";
 import type { ServerContext } from "./diagnostics";
@@ -14,6 +14,9 @@ import {
   updateSchedule,
   type SchedulePatch,
 } from "../store/schedule";
+import { runRound } from "../feed/round";
+import { GoPlusProvider } from "../llm";
+import { OxylabsProvider } from "../feed/research";
 
 const TIMEZONE_REMEDIATION =
   'use um fuso IANA válido, ex.: "America/Sao_Paulo" ou "UTC".';
@@ -251,6 +254,66 @@ export const scheduleRoutes = (ctx: ServerContext) => {
       return c.json(notFound(rawId), 404);
     }
     return c.json(updated, 200);
+  });
+
+  // "rodar agora" (ADR-0012 §7): SÍNCRONO — devolve a rodada pronta/falhada.
+  app.post("/api/schedule/:id/run", async (c) => {
+    const rawId = c.req.param("id");
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return c.json(notFound(rawId), 404);
+    }
+    const schedule = getSchedule(ctx.db, id);
+    if (!schedule) {
+      return c.json(notFound(rawId), 404);
+    }
+
+    const now = ctx.now ? ctx.now() : new Date();
+    const result = await runRound(
+      {
+        llm: ctx.llm ?? new GoPlusProvider(),
+        research: ctx.research ?? new OxylabsProvider(),
+        stateDir: ctx.stateDir,
+      },
+      ctx.db,
+      schedule,
+      "manual",
+      now,
+    );
+
+    if (result.ok) {
+      return c.json({ round: result.round, posts: result.posts }, 200);
+    }
+
+    if (result.reason === "overlap") {
+      return c.json(
+        {
+          error: result.error,
+          remediation: result.remediation,
+          round: result.round,
+        },
+        409,
+      );
+    }
+    if (result.reason === "failed") {
+      return c.json(
+        {
+          error: result.error,
+          remediation: result.remediation,
+          round: result.round,
+        },
+        502,
+      );
+    }
+    // config_missing / cap_reached / invalid_schedule: 400 com causa acionável.
+    return c.json(
+      {
+        error: result.error,
+        remediation: result.remediation,
+        ...(result.round ? { round: result.round } : {}),
+      },
+      400,
+    );
   });
 
   return app;

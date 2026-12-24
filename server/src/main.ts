@@ -10,6 +10,9 @@ import { diagnosticsRoutes } from "./routes/diagnostics";
 import { scheduleRoutes } from "./routes/schedule";
 import { openDb } from "./store/db";
 import { migrate } from "./store/migrate";
+import { tick } from "./feed/scheduler";
+import { GoPlusProvider } from "./llm";
+import { OxylabsProvider } from "./feed/research";
 import { resolve } from "node:path";
 
 const app = new Hono();
@@ -21,11 +24,16 @@ app.route("/", health);
 const db = openDb();
 migrate(db);
 
+const llm = new GoPlusProvider();
+const research = new OxylabsProvider();
+
 const serverContext = {
   db,
   // .kira/ do CWD do server — território do projeto (ADR-0006, nativo primeiro)
   stateDir: resolve(".kira"),
   binPath: process.env.KIRA_BIN ?? "kira",
+  llm,
+  research,
 };
 
 app.route("/", feedRoutes(serverContext));
@@ -34,6 +42,20 @@ app.route("/", scheduleRoutes(serverContext));
 
 const port = Number(process.env.PORT ?? 3000);
 console.log(`kira: server ouvindo em http://localhost:${port}`);
+
+// Scheduler de runtime (ADR-0012 §9): tick determinístico a cada 60s. GUARD
+// KIRA_SCHEDULER=off impede o timer em testes/herméticos — testes NUNCA importam
+// main.ts (o guard é a trava extra contra rodada/rede acidental).
+if (process.env.KIRA_SCHEDULER !== "off") {
+  setInterval(() => {
+    tick(db, { llm, research, stateDir: serverContext.stateDir }, new Date()).catch(
+      (cause: unknown) => {
+        const reason = cause instanceof Error ? cause.message : String(cause);
+        console.error(`kira: tick do scheduler falhou — ${reason}`);
+      },
+    );
+  }, 60_000);
+}
 
 // Padrão Hono em Bun (docs oficiais): export default { port, fetch } —
 // é o que o Bun.serve consome; o `bun --watch src/main.ts` do dev usa o mesmo.

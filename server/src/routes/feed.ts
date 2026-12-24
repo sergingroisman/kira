@@ -1,8 +1,8 @@
 /// routes/feed.ts — GET /api/feed real (contrato §6 do mvp-v3 / §7.3 do ux.md)
-/// e GET /api/feed/:id (dossiê da Pedra E, alimentado pela trilha de eventos).
-/// `status` (F2a): REAL quando `.kira/config.toml` tem `[feed]` com
-/// `calls_max` (calls_used = 0 real — não existe LLM na F2a, rounds_today do
-/// store, next_round_at das rotinas enabled). Config ausente/inválida → null
+/// e GET /api/feed/:id (dossiê F1 da Pedra E + dossiê da rodada F2b).
+/// `status`: REAL quando `.kira/config.toml` tem `[feed]` com `calls_max`
+/// (calls_used e last_ok_at reais do kv LLM — F2b; rounds_today do store;
+/// next_round_at das rotinas enabled). Config ausente/inválida → null
 /// (honesto, igual à F1: o rail mostra "—" com causa, nunca 0 decorativo).
 
 import { Hono } from "hono";
@@ -15,7 +15,13 @@ import {
   listFeedEntries,
   type FeedEntryRow,
 } from "../store/cases";
-import { countRoundsTodayBySchedule, nextDueAt } from "../store/schedule";
+import {
+  countRoundsTodayBySchedule,
+  getSchedule,
+  nextDueAt,
+} from "../store/schedule";
+import { getRoundByCaseId } from "../store/rounds";
+import { getCallsUsed, getLastOkAt, utcDay } from "../llm";
 import type { ServerContext } from "./diagnostics";
 
 export type FeedStatusPayload = {
@@ -44,28 +50,61 @@ export const feedRoutes = (ctx: ServerContext) => {
 
   app.get("/api/feed/:id", (c) => {
     const entryId = c.req.param("id");
-    const caseId = Number(entryId.replace(/^diagnostics-/, ""));
-    const caseRow = getCase(ctx.db, caseId);
-    if (!caseRow || Number.isNaN(caseId)) {
+    const caseId = parseEntryCaseId(entryId);
+    const caseRow = caseId === null ? null : getCase(ctx.db, caseId);
+    if (!caseRow || caseId === null) {
       return c.json({ error: `item ${entryId} não existe no store local.` }, 404);
     }
 
-    const entry = ctx.db
-      .query("SELECT * FROM feed_entries WHERE case_id = ?")
-      .get(caseId) as FeedEntryRow | undefined;
+    // Caso COM report_path = dossiê da F1 (triage), intocado.
+    if (caseRow.report_path) {
+      const entry = ctx.db
+        .query("SELECT * FROM feed_entries WHERE case_id = ?")
+        .get(caseId) as FeedEntryRow | undefined;
 
-    const spawnDir = caseRow.report_path ? dirname(caseRow.report_path) : null;
+      const spawnDir = dirname(caseRow.report_path);
+      return c.json({
+        // comando REAL que rodou — copiar copia, nunca executa (ADR-0004)
+        command: `${ctx.binPath} triage --request ${join2(spawnDir, "request.json")} --report ${caseRow.report_path}`,
+        effects: [
+          { kind: "disk", detail: caseRow.report_path },
+          { kind: "net", detail: "nenhuma" },
+          { kind: "llm", detail: "nenhuma" },
+        ],
+        sources: entry ? (JSON.parse(entry.sources_json) as ItemSource[]) : [],
+        trail: listEvents(ctx.db, caseId),
+      } satisfies DossierResponse);
+    }
+
+    // Caso SEM report_path = dossiê da RODADA (F2b, ADR-0012): comando, efeitos,
+    // fontes dos posts do case e trilha saem da round row + feed_entries + events.
+    const round = getRoundByCaseId(ctx.db, caseId);
+    const schedule = round ? getSchedule(ctx.db, round.schedule_id) : null;
+    let command: string;
+    if (round && round.trigger === "manual") {
+      command = `POST /api/schedule/${round.schedule_id}/run`;
+    } else if (round && schedule) {
+      command = `scheduler: ${schedule.schedule_expr} ${schedule.timezone}`;
+    } else {
+      command = "rodada sem registro no store (comando indisponível)";
+    }
+    const postRows = ctx.db
+      .query(
+        "SELECT sources_json FROM feed_entries WHERE case_id = ? AND kind = 'source' ORDER BY rowid",
+      )
+      .all(caseId) as Array<{ sources_json: string }>;
+    const sources = postRows.flatMap(
+      (row) => JSON.parse(row.sources_json) as ItemSource[],
+    );
+    const researchCount = round?.research_count ?? 0;
     return c.json({
-      // comando REAL que rodou — copiar copia, nunca executa (ADR-0004)
-      command: spawnDir
-        ? `${ctx.binPath} triage --request ${join2(spawnDir, "request.json")} --report ${caseRow.report_path}`
-        : "kira triage — comando indisponível (caso sem report)",
+      command,
       effects: [
-        { kind: "disk", detail: caseRow.report_path ?? "report.json não gravado" },
-        { kind: "net", detail: "nenhuma" },
-        { kind: "llm", detail: "nenhuma" },
+        { kind: "net", detail: `Oxylabs: ${researchCount} resultados` },
+        { kind: "llm", detail: roundLlmDetail(round) },
+        { kind: "disk", detail: "store local (SQLite .kira)" },
       ],
-      sources: entry ? (JSON.parse(entry.sources_json) as ItemSource[]) : [],
+      sources,
       trail: listEvents(ctx.db, caseId),
     } satisfies DossierResponse);
   });
@@ -94,17 +133,46 @@ function buildFeedStatus(ctx: ServerContext, now: Date): FeedStatusPayload | nul
 
   return {
     provider: {
-      // F2a não chama LLM: sem last_ok_at e o modelo só aparece se o config o declara.
       model: feedConfig.model,
-      last_ok_at: null,
+      // última chamada LLM que voltou OK (F2b); null antes da primeira rodada.
+      last_ok_at: getLastOkAt(ctx.db),
     },
-    // 0 REAL: não existe chamada de LLM nesta fatia (motor = F2b).
-    calls_used: 0,
+    // contador REAL por dia UTC (ADR-0012 §5) — kv `llm_calls:<dia>`.
+    calls_used: getCallsUsed(ctx.db, utcDay(now)),
     calls_max: feedConfig.calls_max,
     // dia local de CADA rotina (TZ dela), não o dia UTC — ADR-0011.
     rounds_today: countRoundsTodayBySchedule(ctx.db, now),
     next_round_at: nextDueAt(ctx.db, now),
   };
+}
+
+/// Efeito LLM honesto derivado da round row: o schema não guarda flag "llm
+/// chamou", mas a ordem do motor é teto → claim → pesquisa → reflexão. Então:
+/// succeeded = chamou 1×; failed com posts_count 0 = falhou antes/durante a
+/// reflexão sem publicar posts (não afirma chamada); skipped = teto (nenhuma).
+function roundLlmDetail(round: {
+  status: string;
+  posts_count: number | null;
+} | null): string {
+  if (!round) return "nenhuma (rodada sem registro)";
+  if (round.status === "succeeded") return "Go Plus: 1 chamada (reflect)";
+  if (round.status === "skipped") return "nenhuma (teto)";
+  if (round.status === "failed") {
+    return (round.posts_count ?? 0) === 0
+      ? "Go Plus: 0 chamadas (rodada falhou antes da reflexão)"
+      : "Go Plus: 1 chamada (reflect)";
+  }
+  return "nenhuma";
+}
+
+/// Id do feed → caseId: `post-<caseId>-<idx>` (rodada, F2b) ou
+/// `diagnostics-<caseId>` (triage, F1). Fora desses formatos → null (404).
+function parseEntryCaseId(raw: string): number | null {
+  const postMatch = /^post-(\d+)-(\d+)$/.exec(raw);
+  if (postMatch) return Number(postMatch[1]);
+  const diagnosticsMatch = /^diagnostics-(\d+)$/.exec(raw);
+  if (diagnosticsMatch) return Number(diagnosticsMatch[1]);
+  return null;
 }
 
 type ItemSource = { url: string; title: string; og_image: string | null };
