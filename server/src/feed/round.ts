@@ -14,6 +14,7 @@ import {
 import {
   getCallsUsed,
   incrementCallsUsed,
+  LlmError,
   utcDay,
   type LlmCandidate,
   type LlmProvider,
@@ -31,6 +32,8 @@ import {
   claimRound,
   finishRound,
   getRoundById,
+  getRoundForDay,
+  incrementRoundLlmCalls,
   setRoundCase,
   type RoundTrigger,
 } from "../store/rounds";
@@ -42,7 +45,7 @@ import {
   type Schedule,
 } from "../store/schedule";
 import type { ResearchProvider } from "./research";
-import { runReflection } from "./reflect";
+import { normalizeReflection, runReflection } from "./reflect";
 
 export type RoundDeps = {
   llm: LlmProvider;
@@ -198,9 +201,26 @@ export async function runRound(
   // Cada evento da trilha lê o relógio na hora da etapa (runtime = horas reais
   // por passo; testes injetam relógio fixo via deps.now).
   const eventAt = (): string => (deps.now ? deps.now() : now).toISOString();
+  // Estado pré-claim do dia: a regeneração que falha restaura o que já estava
+  // publicado (não sobrescreve rodada boa com failed/0).
+  const previousRound = getRoundForDay(db, schedule.id, day);
 
   const used = getCallsUsed(db, utcDate);
   if (used >= feedConfig.calls_max) {
+    const capError = `teto de chamadas LLM atingido (${used}/${feedConfig.calls_max} em ${utcDate}).`;
+    const capRemediation =
+      "aumente [feed].calls_max no .kira/config.toml ou aguarde o dia UTC virar; nenhuma chamada LLM foi feita.";
+    // Já existe rodada no dia (ex.: succeeded/5): NÃO toca nela — devolve
+    // cap_reached com a rodada existente intacta (nada de skipped por cima).
+    if (previousRound) {
+      return {
+        ok: false,
+        reason: "cap_reached",
+        error: capError,
+        remediation: capRemediation,
+        round: previousRound,
+      };
+    }
     const skippedClaim = claimRound(
       db,
       schedule.id,
@@ -217,9 +237,8 @@ export async function runRound(
     return {
       ok: false,
       reason: "cap_reached",
-      error: `teto de chamadas LLM atingido (${used}/${feedConfig.calls_max} em ${utcDate}).`,
-      remediation:
-        "aumente [feed].calls_max no .kira/config.toml ou aguarde o dia UTC virar; nenhuma chamada LLM foi feita.",
+      error: capError,
+      remediation: capRemediation,
       round,
       caseId,
     };
@@ -238,6 +257,12 @@ export async function runRound(
 
   const caseId = ensureRoundCase(db, claim.row, schedule, now);
   let researchCount = 0;
+  // Custo separado de publicação: conta a chamada HTTP 2xx cobrada do Go Plus
+  // (retorno OU LlmError charged=true) mesmo se a normalização rejeitar posts.
+  const recordLlmCall = (): void => {
+    incrementCallsUsed(db, now);
+    incrementRoundLlmCalls(db, claim.row.id);
+  };
 
   try {
     // (c) pesquisa: 1 busca por tópico do [feed].topics (sequential/determinístico).
@@ -256,13 +281,23 @@ export async function runRound(
       eventAt(),
     );
 
-    // (d) reflexão: 1 chamada Go Plus; custo só conta depois de resposta OK.
-    const posts = await runReflection(deps.llm, {
-      scope: schedule.scope,
-      topics: feedConfig.topics,
-      candidates,
-    });
-    incrementCallsUsed(db, now);
+    // (d) reflexão: 1 chamada Go Plus. O provider (ACL) devolve o content CRU;
+    // o custo conta assim que ele volta 2xx (retorno ou LlmError charged=true),
+    // ANTES da normalização — a chamada é cobrada mesmo se a saída for rejeitada.
+    let rawReflection: string;
+    try {
+      const reflection = await runReflection(deps.llm, {
+        scope: schedule.scope,
+        topics: feedConfig.topics,
+        candidates,
+      });
+      recordLlmCall();
+      rawReflection = reflection.raw;
+    } catch (cause) {
+      if (cause instanceof LlmError && cause.charged) recordLlmCall();
+      throw cause;
+    }
+    const posts = normalizeReflection(rawReflection, candidates);
     appendEvent(
       db,
       caseId,
@@ -324,15 +359,51 @@ export async function runRound(
     const round = getRoundById(db, claim.row.id) ?? claim.row;
     return { ok: true, round, caseId, posts: inserted };
   } catch (cause) {
-    // (g) falha em qualquer etapa: evento acionável + stderr + round failed.
     const { message, remediation } = describeError(cause);
+    // Regeneração que falha NÃO pode zerar rodada boa publicada: se o estado
+    // pré-claim era 'succeeded' com posts ainda no feed (o DELETE só roda no
+    // sucesso), restaura status/counters prévios e registra 'regeneração falhou'.
+    const previousPublished =
+      previousRound !== null &&
+      previousRound.status === "succeeded" &&
+      (previousRound.posts_count ?? 0) > 0;
+    let survivingEntries = 0;
+    if (previousPublished) {
+      const row = db
+        .query("SELECT COUNT(*) AS n FROM feed_entries WHERE case_id = ?")
+        .get(caseId) as { n: number };
+      survivingEntries = row.n;
+    }
+
+    console.error(`kira: rodada ${claim.row.id} falhou — ${message} ${remediation}`);
+    if (previousPublished && survivingEntries > 0) {
+      appendEvent(db, caseId, `regeneração falhou: ${message}`, eventAt());
+      finishRound(
+        db,
+        claim.row.id,
+        "succeeded",
+        previousRound.posts_count,
+        previousRound.research_count,
+        caseId,
+        now,
+      );
+      const round = getRoundById(db, claim.row.id) ?? claim.row;
+      return {
+        ok: false,
+        reason: "failed",
+        error: message,
+        remediation,
+        round,
+        caseId,
+      };
+    }
+
     appendEvent(
       db,
       caseId,
       `rodada falhou: ${message} — ${remediation}`,
       eventAt(),
     );
-    console.error(`kira: rodada ${claim.row.id} falhou — ${message} ${remediation}`);
     finishRound(db, claim.row.id, "failed", 0, researchCount, caseId, now);
     const round = getRoundById(db, claim.row.id) ?? claim.row;
     return {

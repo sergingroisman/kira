@@ -30,6 +30,7 @@ export type RoundRow = {
   trigger: string;
   posts_count: number | null;
   research_count: number | null;
+  llm_calls: number | null;
 };
 
 type ScheduleDbRow = Omit<Schedule, "enabled"> & { enabled: number };

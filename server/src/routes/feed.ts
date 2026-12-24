@@ -50,9 +50,32 @@ export const feedRoutes = (ctx: ServerContext) => {
 
   app.get("/api/feed/:id", (c) => {
     const entryId = c.req.param("id");
-    const caseId = parseEntryCaseId(entryId);
-    const caseRow = caseId === null ? null : getCase(ctx.db, caseId);
-    if (!caseRow || caseId === null) {
+    const target = parseFeedTarget(entryId);
+    if (!target) {
+      return c.json({ error: `item ${entryId} não existe no store local.` }, 404);
+    }
+
+    // Post da rodada: exige a feed_entries com ESSE id exato — post removido
+    // por regeneração (5→3) não pode montar dossiê fantasma do case.
+    if (target.kind === "post") {
+      const postEntry = ctx.db
+        .query("SELECT id FROM feed_entries WHERE id = ?")
+        .get(entryId) as { id: string } | undefined;
+      if (!postEntry) {
+        return c.json(
+          {
+            error: `post ${entryId} não existe no feed.`,
+            remediation:
+              "post saiu do feed — regeneração trocou os posts; recarregue GET /api/feed.",
+          },
+          404,
+        );
+      }
+    }
+
+    const caseId = target.caseId;
+    const caseRow = getCase(ctx.db, caseId);
+    if (!caseRow) {
       return c.json({ error: `item ${entryId} não existe no store local.` }, 404);
     }
 
@@ -146,32 +169,34 @@ function buildFeedStatus(ctx: ServerContext, now: Date): FeedStatusPayload | nul
   };
 }
 
-/// Efeito LLM honesto derivado da round row: o schema não guarda flag "llm
-/// chamou", mas a ordem do motor é teto → claim → pesquisa → reflexão. Então:
-/// succeeded = chamou 1×; failed com posts_count 0 = falhou antes/durante a
-/// reflexão sem publicar posts (não afirma chamada); skipped = teto (nenhuma).
+/// Efeito LLM honesto derivado de round.llm_calls (contado assim que o
+/// provider do Go Plus devolve 2xx, mesmo se a normalização rejeitar os posts):
+/// skipped = teto (nenhuma); >=1 = n chamadas cobradas; 0 = falhou antes da
+/// reflexão (pesquisa/config/claim) — nunca hardcode de 1 chamada.
 function roundLlmDetail(round: {
   status: string;
-  posts_count: number | null;
+  llm_calls: number | null;
 } | null): string {
   if (!round) return "nenhuma (rodada sem registro)";
-  if (round.status === "succeeded") return "Go Plus: 1 chamada (reflect)";
   if (round.status === "skipped") return "nenhuma (teto)";
-  if (round.status === "failed") {
-    return (round.posts_count ?? 0) === 0
-      ? "Go Plus: 0 chamadas (rodada falhou antes da reflexão)"
-      : "Go Plus: 1 chamada (reflect)";
+  const calls = round.llm_calls ?? 0;
+  if (calls >= 1) {
+    return `Go Plus: ${calls} ${calls === 1 ? "chamada" : "chamadas"} (reflect)`;
   }
-  return "nenhuma";
+  return "Go Plus: 0 chamadas (falhou antes da reflexão)";
 }
 
-/// Id do feed → caseId: `post-<caseId>-<idx>` (rodada, F2b) ou
+/// Id do feed → tipo/caseId: `post-<caseId>-<idx>` (rodada, F2b) ou
 /// `diagnostics-<caseId>` (triage, F1). Fora desses formatos → null (404).
-function parseEntryCaseId(raw: string): number | null {
+function parseFeedTarget(
+  raw: string,
+): { kind: "post" | "diagnostics"; caseId: number } | null {
   const postMatch = /^post-(\d+)-(\d+)$/.exec(raw);
-  if (postMatch) return Number(postMatch[1]);
+  if (postMatch) return { kind: "post", caseId: Number(postMatch[1]) };
   const diagnosticsMatch = /^diagnostics-(\d+)$/.exec(raw);
-  if (diagnosticsMatch) return Number(diagnosticsMatch[1]);
+  if (diagnosticsMatch) {
+    return { kind: "diagnostics", caseId: Number(diagnosticsMatch[1]) };
+  }
   return null;
 }
 

@@ -93,8 +93,10 @@ export function claimRound(
     return { claimed: false, row: existing };
   }
 
+  // NÃO zera posts_count/research_count no reclaim: quem grava contadores é
+  // finishRound (e a regeneração que falha restaura os contadores prévios).
   db.query(
-    "UPDATE rounds SET dedup_key = ?, status = 'running', started_at = ?, finished_at = NULL, lease_until = ?, trigger = ?, posts_count = NULL, research_count = NULL WHERE id = ?",
+    "UPDATE rounds SET dedup_key = ?, status = 'running', started_at = ?, finished_at = NULL, lease_until = ?, trigger = ? WHERE id = ?",
   ).run(dedupKey, nowIso, leaseUntil, trigger, existing.id);
   const row = getRowById(db, existing.id);
   if (!row) {
@@ -124,6 +126,14 @@ export function finishRound(
     caseId,
     roundId,
   );
+}
+
+/// Conta uma chamada HTTP 2xx cobrada do Go Plus nesta rodada. Separado de
+/// posts_count: a chamada é cobrada mesmo quando a normalização rejeita posts.
+export function incrementRoundLlmCalls(db: Database, roundId: number): void {
+  db.query(
+    "UPDATE rounds SET llm_calls = COALESCE(llm_calls, 0) + 1 WHERE id = ?",
+  ).run(roundId);
 }
 
 /// Vínculo rodada→dossiê gravado logo após a criação/reuso do case, para que

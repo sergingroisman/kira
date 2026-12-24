@@ -130,40 +130,64 @@ describe("normalização da reflexão", () => {
     { url: "https://b", title: "B", summary: "b" },
     { url: "https://c", title: "C", summary: "c" },
   ];
+  const candidates = [
+    { url: "https://a", title: "A" },
+    { url: "https://b", title: "B" },
+    { url: "https://c", title: "C" },
+    { url: "https://d", title: "D" },
+    { url: "https://e", title: "E" },
+    { url: "https://f", title: "F" },
+  ];
 
   test("aceita 3–5 posts e normaliza trim", () => {
-    const normalized = normalizeReflection([
-      { url: " https://a ", title: " A ", summary: " a " },
-      valid[1],
-      valid[2],
-    ]);
+    const normalized = normalizeReflection(
+      [
+        { url: " https://a ", title: " A ", summary: " a " },
+        valid[1],
+        valid[2],
+      ],
+      candidates,
+    );
     expect(normalized[0]).toEqual({ url: "https://a", title: "A", summary: "a" });
-    expect(normalizeReflection(valid)).toHaveLength(3);
+    expect(normalizeReflection(valid, candidates)).toHaveLength(3);
     expect(
-      normalizeReflection([
-        ...valid,
-        { url: "https://d", title: "D", summary: "d" },
-        { url: "https://e", title: "E", summary: "e" },
-      ]),
+      normalizeReflection(
+        [
+          ...valid,
+          { url: "https://d", title: "D", summary: "d" },
+          { url: "https://e", title: "E", summary: "e" },
+        ],
+        candidates,
+      ),
     ).toHaveLength(5);
   });
 
   test("fora de 3–5 ou campo vazio → ReflectionError tagado", () => {
-    expect(() => normalizeReflection(valid.slice(0, 2))).toThrow(ReflectionError);
+    expect(() => normalizeReflection(valid.slice(0, 2), candidates)).toThrow(
+      ReflectionError,
+    );
     expect(() =>
-      normalizeReflection([
-        ...valid,
-        { url: "https://d", title: "D", summary: "d" },
-        { url: "https://e", title: "E", summary: "e" },
-        { url: "https://f", title: "F", summary: "f" },
-      ]),
+      normalizeReflection(
+        [
+          ...valid,
+          { url: "https://d", title: "D", summary: "d" },
+          { url: "https://e", title: "E", summary: "e" },
+          { url: "https://f", title: "F", summary: "f" },
+        ],
+        candidates,
+      ),
     ).toThrow(ReflectionError);
     expect(() =>
-      normalizeReflection([{ url: "https://a", title: "", summary: "a" }, valid[1], valid[2]]),
+      normalizeReflection(
+        [{ url: "https://a", title: "", summary: "a" }, valid[1], valid[2]],
+        candidates,
+      ),
     ).toThrow(ReflectionError);
-    expect(() => normalizeReflection("não é lista")).toThrow(ReflectionError);
+    expect(() => normalizeReflection("não é lista", candidates)).toThrow(
+      ReflectionError,
+    );
     try {
-      normalizeReflection(valid.slice(0, 2));
+      normalizeReflection(valid.slice(0, 2), candidates);
     } catch (cause) {
       if (cause instanceof ReflectionError) {
         expect(cause.message).toContain("de 3 a 5");
@@ -172,14 +196,34 @@ describe("normalização da reflexão", () => {
     }
   });
 
-  test("runReflection chama o provider com scope/topics/candidates e valida saída", async () => {
+  test("rejeita URL fora dos candidatos (comparação exata)", () => {
+    expect(() =>
+      normalizeReflection(
+        [valid[0], valid[1], { url: "https://intrusa.test/x", title: "X", summary: "x" }],
+        candidates,
+      ),
+    ).toThrow(ReflectionError);
+    try {
+      normalizeReflection(
+        [valid[0], valid[1], { url: "https://intrusa.test/x", title: "X", summary: "x" }],
+        candidates,
+      );
+    } catch (cause) {
+      if (cause instanceof ReflectionError) {
+        expect(cause.message).toContain("fora dos candidatos");
+        expect(cause.remediation).toContain("URLs dos candidatos");
+      }
+    }
+  });
+
+  test("runReflection devolve content cru; normalização é do caller", async () => {
     const fake = new FakeLlmProvider({ posts: valid });
     const result = await runReflection(fake, {
       scope: "revisar",
       topics: ["rust"],
       candidates: [{ url: "https://a", title: "A" }],
     });
-    expect(result).toHaveLength(3);
+    expect(result.raw).toBe(JSON.stringify(valid));
     expect(fake.calls).toBe(1);
     expect(fake.lastInput).toEqual({
       scope: "revisar",
@@ -188,8 +232,13 @@ describe("normalização da reflexão", () => {
     });
 
     const bad = new FakeLlmProvider({ posts: valid.slice(0, 2) });
-    await expect(
-      runReflection(bad, { scope: "x", topics: [], candidates: [] }),
-    ).rejects.toBeInstanceOf(ReflectionError);
+    const raw = await runReflection(bad, {
+      scope: "x",
+      topics: [],
+      candidates: [{ url: "https://a", title: "A" }],
+    });
+    expect(() => normalizeReflection(raw.raw, [{ url: "https://a", title: "A" }])).toThrow(
+      ReflectionError,
+    );
   });
 });

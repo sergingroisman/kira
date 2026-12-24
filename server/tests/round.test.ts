@@ -30,6 +30,7 @@ import {
 } from "../src/store/cases";
 import {
   FakeLlmProvider,
+  LlmError,
   getCallsUsed,
   getLastOkAt,
   incrementCallsUsed,
@@ -104,20 +105,19 @@ function makeDeps(options: {
   research?: FakeResearchProvider;
 } = {}): { deps: RoundDeps; llm: FakeLlmProvider; research: FakeResearchProvider } {
   const llm = options.llm ?? new FakeLlmProvider({ posts: makePosts() });
-  const research =
-    options.research ??
-    new FakeResearchProvider([
-      { url: "https://example.test/r1", title: "Pesquisa 1" },
-      { url: "https://example.test/r2", title: "Pesquisa 2" },
-    ]);
+  const defaultHits = makePosts().map((post) => ({
+    url: post.url,
+    title: post.title,
+  }));
+  const research = options.research ?? new FakeResearchProvider(defaultHits);
   return { deps: { llm, research, stateDir: tmp }, llm, research };
 }
 
 describe("migration 3 — rounds", () => {
-  test("idempotente e adiciona case_id/trigger/posts_count/research_count com default scheduled", () => {
+  test("idempotente e adiciona case_id/trigger/posts_count/research_count/llm_calls com default scheduled", () => {
     migrate(db);
     const version = db.query("PRAGMA user_version").get() as { user_version: number };
-    expect(version.user_version).toBe(3);
+    expect(version.user_version).toBe(4);
     const columns = (db.query("PRAGMA table_info(rounds)").all() as Array<{ name: string }>).map(
       (c) => c.name,
     );
@@ -125,6 +125,7 @@ describe("migration 3 — rounds", () => {
     expect(columns).toContain("trigger");
     expect(columns).toContain("posts_count");
     expect(columns).toContain("research_count");
+    expect(columns).toContain("llm_calls");
 
     const schedule = makeSchedule();
     const day = localDay(FIXED_NOW, schedule.timezone);
@@ -258,7 +259,8 @@ describe("runRound — fluxo completo", () => {
     expect(result.round.trigger).toBe("manual");
     expect(result.round.case_id).toBe(1);
     expect(result.round.posts_count).toBe(3);
-    expect(result.round.research_count).toBe(4);
+    expect(result.round.research_count).toBe(6);
+    expect(result.round.llm_calls).toBe(1);
     expect(result.round.finished_at).toBe(FIXED_NOW.toISOString());
 
     const caseRow = getCase(db, 1);
@@ -292,7 +294,7 @@ describe("runRound — fluxo completo", () => {
     ]);
 
     expect(listEvents(db, 1).map((e) => e.evento)).toEqual([
-      "pesquisa ok: 4 resultados (Oxylabs)",
+      "pesquisa ok: 6 resultados (Oxylabs)",
       "reflexão ok: 3 posts (Go Plus)",
       "rodada concluída (gatilho: manual)",
     ]);
@@ -302,7 +304,7 @@ describe("runRound — fluxo completo", () => {
     expect(llm.calls).toBe(1);
     expect(llm.lastInput?.scope).toBe("revisar pendências do projeto");
     expect(llm.lastInput?.topics).toEqual(["rust", "bun"]);
-    expect(llm.lastInput?.candidates).toHaveLength(4);
+    expect(llm.lastInput?.candidates).toHaveLength(6);
 
     expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
     expect(getLastOkAt(db)).toBe(FIXED_NOW.toISOString());
@@ -386,7 +388,7 @@ describe("runRound — fluxo completo", () => {
   test("regeneração manual reusa o case do dia e troca os posts", async () => {
     writeConfig();
     const schedule = makeSchedule();
-    const { deps, llm } = makeDeps();
+    const { deps, llm, research } = makeDeps();
 
     const first = await runRound(deps, db, schedule, "manual", FIXED_NOW);
     expect(first.ok).toBe(true);
@@ -396,6 +398,10 @@ describe("runRound — fluxo completo", () => {
       ...makePosts("novo"),
       { url: "https://example.test/novo-d", title: "D novo", summary: "resumo d" },
     ];
+    research.results = llm.posts.map((post) => ({
+      url: post.url,
+      title: post.title,
+    }));
     const second = await runRound(deps, db, schedule, "manual", LATER);
     expect(second.ok).toBe(true);
     if (!second.ok) return;
@@ -487,7 +493,7 @@ describe("rotas POST /api/schedule/:id/run", () => {
     expect(body.round.status).toBe("succeeded");
     expect(body.round.trigger).toBe("manual");
     expect(body.round.posts_count).toBe(3);
-    expect(body.round.research_count).toBe(4);
+    expect(body.round.research_count).toBe(6);
     expect(body.posts.map((p) => p.id)).toEqual(["post-1-1", "post-1-2", "post-1-3"]);
     expect(body.posts[0]?.kind).toBe("source");
     expect(body.posts[0]?.state).toBe("ok");
@@ -587,7 +593,7 @@ describe("dossiê da rodada e F1 intacto", () => {
     };
     expect(body.command).toBe("POST /api/schedule/1/run");
     expect(body.effects).toEqual([
-      { kind: "net", detail: "Oxylabs: 4 resultados" },
+      { kind: "net", detail: "Oxylabs: 6 resultados" },
       { kind: "llm", detail: "Go Plus: 1 chamada (reflect)" },
       { kind: "disk", detail: "store local (SQLite .kira)" },
     ]);
@@ -598,7 +604,7 @@ describe("dossiê da rodada e F1 intacto", () => {
       og_image: null,
     });
     expect(body.trail.map((t) => t.evento)).toEqual([
-      "pesquisa ok: 4 resultados (Oxylabs)",
+      "pesquisa ok: 6 resultados (Oxylabs)",
       "reflexão ok: 3 posts (Go Plus)",
       "rodada concluída (gatilho: manual)",
     ]);
@@ -706,5 +712,192 @@ describe("dossiê da rodada e F1 intacto", () => {
       const res = await feed.request(`/api/feed/${id}`);
       expect(res.status).toBe(404);
     }
+  });
+});
+
+describe("probes do judge (custo/publicação, teto e regeneração)", () => {
+  function fivePosts() {
+    const base = makePosts();
+    return [
+      ...base,
+      { url: base[0]!.url, title: "D post", summary: "resumo d" },
+      { url: base[1]!.url, title: "E post", summary: "resumo e" },
+    ];
+  }
+
+  test("probe A: FakeLlm devolve 2 posts → failed, custo contado (kv + round.llm_calls = 1), 0 publicados", async () => {
+    writeConfig({ topics: "rust, bun" });
+    const schedule = makeSchedule();
+    const llm = new FakeLlmProvider({ posts: makePosts().slice(0, 2) });
+    const { deps } = makeDeps({ llm });
+
+    const result = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("failed");
+    expect(result.error).toContain("devolveu 2 posts");
+    expect(result.round?.status).toBe("failed");
+    expect(result.round?.posts_count).toBe(0);
+    expect(result.round?.llm_calls).toBe(1);
+    expect(result.round?.research_count).toBe(6);
+    expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
+    expect(getLastOkAt(db)).toBe(FIXED_NOW.toISOString());
+    expect(listFeedEntriesCount()).toBe(0);
+    const trail = listEvents(db, result.caseId!).map((event) => event.evento);
+    expect(trail.some((label) => label.startsWith("rodada falhou:"))).toBe(true);
+  });
+
+  test("URL fora dos candidatos → rejected pela normalização e custo contado", async () => {
+    writeConfig();
+    const schedule = makeSchedule();
+    const base = makePosts();
+    const llm = new FakeLlmProvider({
+      posts: [
+        base[0]!,
+        base[1]!,
+        { url: "https://intrusa.test/fora", title: "Fora", summary: "resumo" },
+      ],
+    });
+    const { deps } = makeDeps({ llm });
+
+    const result = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("failed");
+    expect(result.error).toContain("fora dos candidatos");
+    expect(result.round?.llm_calls).toBe(1);
+    expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
+    expect(listFeedEntriesCount()).toBe(0);
+  });
+
+  test("LlmError charged=true (falha pós-2xx) também conta custo antes de falhar", async () => {
+    writeConfig();
+    const schedule = makeSchedule();
+    const llm = new FakeLlmProvider();
+    llm.error = new LlmError(
+      "resposta do Go Plus não é JSON válido",
+      "verifique a versão/contrato da API do Go Plus",
+      true,
+    );
+    const { deps } = makeDeps({ llm });
+
+    const result = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("failed");
+    expect(result.round?.status).toBe("failed");
+    expect(result.round?.llm_calls).toBe(1);
+    expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
+    expect(listFeedEntriesCount()).toBe(0);
+  });
+
+  test("probe a: rodada succeeded/5 + manual com teto → 400 cap_reached, round e posts intactos", async () => {
+    writeConfig({ callsMax: 1 });
+    const schedule = makeSchedule();
+    const llm = new FakeLlmProvider({ posts: fivePosts() });
+    const { deps, research } = makeDeps({ llm });
+
+    const first = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.round.status).toBe("succeeded");
+    expect(first.round.posts_count).toBe(5);
+    expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
+    expect(listFeedEntriesCount()).toBe(5);
+
+    const app = scheduleRoutes({
+      db,
+      stateDir: tmp,
+      binPath: "kira",
+      now: () => LATER,
+      llm,
+      research,
+    });
+    const res = await app.request(`/api/schedule/${schedule.id}/run`, { method: "POST" });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as {
+      error: string;
+      round: { status: string; posts_count: number; llm_calls: number };
+    };
+    expect(body.error).toContain("teto de chamadas LLM atingido");
+    expect(body.round.status).toBe("succeeded");
+    expect(body.round.posts_count).toBe(5);
+    expect(body.round.llm_calls).toBe(1);
+
+    const rounds = listRoundsForSchedule(db, schedule.id);
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0]?.status).toBe("succeeded");
+    expect(rounds[0]?.posts_count).toBe(5);
+    expect(listFeedEntriesCount()).toBe(5);
+    expect(llm.calls).toBe(1);
+    const trail = listEvents(db, first.caseId).map((event) => event.evento);
+    expect(trail.some((label) => label.includes("teto de chamadas LLM"))).toBe(false);
+  });
+
+  test("probe 3b: regeneração com provider falhando preserva posts/contadores e evento 'regeneração falhou'", async () => {
+    writeConfig({ callsMax: 10 });
+    const schedule = makeSchedule();
+    const { deps, llm } = makeDeps();
+
+    const first = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.round.posts_count).toBe(3);
+    expect(first.round.research_count).toBe(6);
+    expect(first.round.llm_calls).toBe(1);
+
+    llm.error = new LlmError(
+      "Go Plus respondeu HTTP 503",
+      "confira KIRA_GOPLUS_KEY e tente de novo",
+      false,
+    );
+    const failed = await runRound(deps, db, schedule, "manual", LATER);
+    expect(failed.ok).toBe(false);
+    if (failed.ok) return;
+    expect(failed.reason).toBe("failed");
+    expect(failed.round?.status).toBe("succeeded");
+    expect(failed.round?.posts_count).toBe(3);
+    expect(failed.round?.research_count).toBe(6);
+    expect(failed.round?.llm_calls).toBe(1);
+    expect(getCallsUsed(db, utcDay(FIXED_NOW))).toBe(1);
+
+    const entries = db
+      .query("SELECT id, title FROM feed_entries WHERE case_id = ? ORDER BY id")
+      .all(first.caseId) as Array<{ id: string; title: string }>;
+    expect(entries).toHaveLength(3);
+    expect(entries[0]?.title).toBe("A post");
+
+    const trail = listEvents(db, first.caseId).map((event) => event.evento);
+    expect(trail.some((label) => label.startsWith("regeneração falhou: Go Plus respondeu HTTP 503"))).toBe(
+      true,
+    );
+  });
+
+  test("regeneração 5→3 remove posts excedentes: post-<caseId>-5 → 404 com remediation", async () => {
+    writeConfig();
+    const schedule = makeSchedule();
+    const llm = new FakeLlmProvider({ posts: fivePosts() });
+    const { deps, research } = makeDeps({ llm });
+
+    const first = await runRound(deps, db, schedule, "manual", FIXED_NOW);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(listFeedEntriesCount()).toBe(5);
+
+    llm.posts = makePosts();
+    research.results = llm.posts.map((post) => ({ url: post.url, title: post.title }));
+    const second = await runRound(deps, db, schedule, "manual", LATER);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(listFeedEntriesCount()).toBe(3);
+
+    const feed = feedRoutes({ db, stateDir: tmp, binPath: "kira", now: () => LATER });
+    const gone = await feed.request(`/api/feed/post-${first.caseId}-5`);
+    expect(gone.status).toBe(404);
+    const goneBody = (await gone.json()) as { error: string; remediation: string };
+    expect(goneBody.remediation).toContain("post saiu do feed — regeneração trocou os posts");
+
+    const alive = await feed.request(`/api/feed/post-${first.caseId}-1`);
+    expect(alive.status).toBe(200);
   });
 });

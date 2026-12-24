@@ -21,18 +21,25 @@ export type LlmReflectionPost = {
   summary: string;
 };
 
-/// Contrato do provider de reflexão: curadoria de 3–5 posts com fonte real.
+/// Contrato do provider de reflexão (ACL): faz a chamada HTTP e devolve o
+/// CONTENT CRU do modelo (string). Extração/normalização (3–5 posts, campos,
+/// URLs candidatas) fica no caller — o provider só garante o 2xx.
 export type LlmProvider = {
-  reflect(input: LlmReflectInput): Promise<LlmReflectionPost[]>;
+  reflect(input: LlmReflectInput): Promise<string>;
 };
 
+/// Erro tagado do LLM. `charged` separa "chamou" de "publicou": pré-2xx
+/// (rede/timeout/auth/HTTP != 2xx) = charged false; pós-2xx (body inválido,
+/// sem choices, content sem array) = charged true — o provider COBROU a chamada.
 export class LlmError extends Error {
   remediation: string;
+  charged: boolean;
 
-  constructor(message: string, remediation: string) {
+  constructor(message: string, remediation: string, charged = false) {
     super(message);
     this.name = "LlmError";
     this.remediation = remediation;
+    this.charged = charged;
   }
 }
 
@@ -116,6 +123,8 @@ function buildReflectionMessages(input: LlmReflectInput): Array<{
   ];
 }
 
+/// Só roda DEPOIS de um 2xx do provider (pós-2xx = cobrado, mesmo se a
+/// normalização rejeitar a saída). Ver round.ts.
 function extractJsonArray(content: string): unknown[] {
   const trimmed = content.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
   const start = trimmed.indexOf("[");
@@ -124,6 +133,7 @@ function extractJsonArray(content: string): unknown[] {
     throw new LlmError(
       "o Go Plus respondeu sem um array JSON de posts.",
       "verifique o prompt/modelo do Go Plus; a saída do LLM não é confiável e foi rejeitada.",
+      true,
     );
   }
   let parsed: unknown;
@@ -134,12 +144,14 @@ function extractJsonArray(content: string): unknown[] {
     throw new LlmError(
       `o Go Plus respondeu JSON inválido: ${reason}.`,
       "verifique o prompt/modelo do Go Plus; a saída do LLM não é confiável e foi rejeitada.",
+      true,
     );
   }
   if (!Array.isArray(parsed)) {
     throw new LlmError(
       "o Go Plus respondeu um JSON que não é array de posts.",
       "verifique o prompt/modelo do Go Plus; a saída do LLM não é confiável e foi rejeitada.",
+      true,
     );
   }
   return parsed;
@@ -148,7 +160,7 @@ function extractJsonArray(content: string): unknown[] {
 /// Provider real do Go Plus (chat completions, OpenAI-compatible). A chave é
 /// lida AQUI de process.env.KIRA_GOPLUS_KEY — nenhum outro módulo a toca.
 export class GoPlusProvider implements LlmProvider {
-  async reflect(input: LlmReflectInput): Promise<LlmReflectionPost[]> {
+  async reflect(input: LlmReflectInput): Promise<string> {
     const apiKey = (process.env.KIRA_GOPLUS_KEY ?? "").trim();
     if (!apiKey) {
       throw new LlmError(
@@ -198,6 +210,7 @@ export class GoPlusProvider implements LlmProvider {
       throw new LlmError(
         `resposta do Go Plus não é JSON válido: ${reason}.`,
         "verifique a versão/contrato da API do Go Plus.",
+        true,
       );
     }
 
@@ -210,25 +223,14 @@ export class GoPlusProvider implements LlmProvider {
       throw new LlmError(
         "resposta do Go Plus sem choices[0].message.content.",
         "verifique a versão/contrato da API do Go Plus.",
+        true,
       );
     }
 
-    const rawPosts = extractJsonArray(content);
-    const posts: LlmReflectionPost[] = [];
-    for (const rawPost of rawPosts) {
-      const item = asRecord(rawPost);
-      const url = typeof item?.url === "string" ? item.url.trim() : "";
-      const title = typeof item?.title === "string" ? item.title.trim() : "";
-      const summary = typeof item?.summary === "string" ? item.summary.trim() : "";
-      if (!url || !title || !summary) {
-        throw new LlmError(
-          "o Go Plus devolveu post sem url/title/summary válidos.",
-          "verifique o prompt/modelo do Go Plus; a saída do LLM não é confiável e foi rejeitada.",
-        );
-      }
-      posts.push({ url, title, summary });
-    }
-    return posts;
+    // Pós-2xx: garante que o content tem um array JSON (o parsed é validado
+    // de verdade pela normalização no caller) e devolve o content CRU.
+    extractJsonArray(content);
+    return content;
   }
 }
 
@@ -251,10 +253,11 @@ export class FakeLlmProvider implements LlmProvider {
     this.error = options.error ?? null;
   }
 
-  async reflect(input: LlmReflectInput): Promise<LlmReflectionPost[]> {
+  async reflect(input: LlmReflectInput): Promise<string> {
     this.calls += 1;
     this.lastInput = input;
     if (this.error) throw this.error;
-    return this.posts;
+    // Devolve o content CRU (string JSON) — o caller normaliza depois.
+    return JSON.stringify(this.posts);
   }
 }

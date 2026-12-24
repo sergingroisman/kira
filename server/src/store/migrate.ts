@@ -9,6 +9,7 @@ import type { Database } from "bun:sqlite";
 const SCHEMA_V1 = readFileSync(join(import.meta.dir, "schema.sql"), "utf8");
 const SCHEMA_V2 = readFileSync(join(import.meta.dir, "schema2.sql"), "utf8");
 const SCHEMA_V3 = readFileSync(join(import.meta.dir, "schema3.sql"), "utf8");
+const SCHEMA_V4 = readFileSync(join(import.meta.dir, "schema4.sql"), "utf8");
 
 export function migrate(db: Database): void {
   const row = db.query("PRAGMA user_version").get() as { user_version: number };
@@ -30,5 +31,11 @@ export function migrate(db: Database): void {
     // F2b — motor da rodada (ADR-0012): vínculo com case, gatilho e contadores.
     db.exec(SCHEMA_V3);
     db.exec("PRAGMA user_version = 3");
+  }
+
+  if (version < 4) {
+    // F2b (correção judge) — llm_calls: chamadas cobradas separadas de posts.
+    db.exec(SCHEMA_V4);
+    db.exec("PRAGMA user_version = 4");
   }
 }
