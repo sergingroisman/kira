@@ -29,7 +29,7 @@ o que sobrevive — e é ele que a §7 estende.
 | Parte | Medida | Comportamento |
 | --- | --- | --- |
 | coluna 1 · menu | 216 px, fundo `--railbg` | fixa; régua de 1 px à direita |
-| coluna 2 · feed | 664 px centralizados, 32 px de padding | rola; régua de 1 px à direita |
+| coluna 2 · feed | 664 px **TOTAL** centralizados — 600 px úteis com 32 px de padding em cada lado (leitura fixada no lote AA-Z de 23/12: a aritmética do §8.10, 216+664+440=1320, só fecha com 664 total) | rola; régua de 1 px à direita |
 | coluna 3 · estado | **36 px** fechada · **440 px** aberta | régua de 1 px à esquerda |
 
 Régua vertical é o que separa as colunas — não há sobreposição flutuante, nem véu,
@@ -240,3 +240,30 @@ precisa de mais:
 10. **Responsivo.** O desenho é de 1.440 px e não há versão estreita: a coluna 3 em
     440 px + feed de 664 px + menu de 216 px somam 1.320 px. Decidir o que cede
     primeiro é trabalho de implementação, não do desenho.
+
+## 9. Respostas do lote AA-Z (aprovadas pelo dono em 23/12/2026)
+
+Lote de 6 perguntas (`docs/plans/design-questions.md`) resolvido em uma rodada.
+Registro da decisão e dos valores medidos:
+
+1. **Tokens do rail**: provisórios confirmados como FINAIS — `--railbg: sunken`
+   (#fffdf8) · `--rail-border: hairline` (#f0e6d4) · `--rail-number: fg-muted`
+   (com o valor novo da resposta 4/6: #6d6458).
+2. **Larguras do rail**: `--rail-width: 36px` / `--rail-width-open: 440px`
+   confirmados (wireframe; a aritmética do §8.10 fecha com eles).
+3. **664 = largura TOTAL da coluna do feed** (600 úteis com 32 px de padding por
+   lado) — anotado no §2; código já operava nessa leitura desde a Pedra B.
+4. **Zero real vs dado ausente (§8.8)**: zero REAL mostra **"0"** — medida honesta,
+   não decorativa; dado AUSENTE mostra **"—" com a causa** (tooltip no rail).
+   `next_round_at` ausente = "—" (ausência de agenda, não é zero). Rail fechado
+   (36 px) SEM rótulo abreviado: a ordem §3.2 (rodadas · chamadas · próxima, de
+   baixo para cima) é a legenda; o rail aberto (440 px) rotula completo.
+5. **Fundo do item ativo**: branco puro literal (`--surface-card`) — elevação de
+   superfície (contorno 1px + peso 600) sustenta a leitura; intencional.
+6. **Contraste (4,5:1, WCAG 2.x, medidos e aprovados)**: `--warn` #a8761b →
+   **#8a5f14** (5,12–5,38 nos piores fundos) · `--ok` #2e9e63 → **#1f7f4a**
+   (4,54–4,78) · `--fg-muted` #8a8072 → **#6d6458** (5,55–5,81) · laranja de TEXTO
+   (hover do verbo) → **#b6510a** como novo token de texto âmbar (5,04–4,81) —
+   marca/fundos laranja (#ff7a1a) ficam: forma, não texto. Preço aceito pelo dono:
+   o laranja vira âmbar queimado nos usos de TEXTO. Outros usos de laranja-texto
+   (Chip, Feed, Sidebar) na mesma família = dívida de contraste registrada.

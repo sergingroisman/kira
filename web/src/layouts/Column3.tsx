@@ -55,26 +55,34 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
     }
   }, [entry, feedSource])
 
-  // Fallback sem API: não mostra 0 decorativo — mostra — com causa
+  // Leitura do lote AA-Z (ux.md §9, Q4): zero REAL mostra "0" (medida honesta);
+  // ausência vira "—" com a causa no tooltip — nunca "0" para dado ausente.
+  type RailValue = { value: string; cause: string | null }
+
   const callsUsed = status?.calls_used ?? null
   const callsMax = status?.calls_max ?? null
   const rounds = status?.rounds_today ?? null
   const nextRound = status?.next_round_at ?? null
 
-  const formatCalls = () => {
-    if (callsUsed === null || callsMax === null) return { value: '—', cause: 'sem API' }
-    if (callsUsed === 0 && callsMax === 0) return { value: '—', cause: 'sem API' }
+  const formatCalls = (): RailValue => {
+    if (status === null) return { value: '—', cause: 'sem status do backend' }
+    if (callsUsed === null || callsMax === null) {
+      return { value: '—', cause: 'sem contagem de chamadas no status' }
+    }
     return { value: `${callsUsed}/${callsMax}`, cause: null }
   }
 
-  const formatRounds = () => {
-    if (rounds === null) return { value: '—', cause: 'sem API' }
-    if (rounds === 0) return { value: '—', cause: 'sem API' }
+  const formatRounds = (): RailValue => {
+    if (status === null) return { value: '—', cause: 'sem status do backend' }
+    if (rounds === null) return { value: '—', cause: 'sem contagem de rodadas no status' }
     return { value: String(rounds), cause: null }
   }
 
-  const formatNextRound = () => {
-    if (!nextRound) return { value: '—', cause: 'sem API' }
+  const formatNextRound = (): RailValue => {
+    if (status === null) return { value: '—', cause: 'sem status do backend' }
+    if (nextRound === null || nextRound === '') {
+      return { value: '—', cause: 'sem rodada agendada' }
+    }
     // Formata em UTC (evita bug de fuso — ux.md §3.2 mostra 06:00, não 03:00)
     const date = new Date(nextRound)
     if (isNaN(date.getTime())) return { value: '—', cause: 'data inválida' }
@@ -145,6 +153,32 @@ export function Column3({ status, entry, feedSource, open, onOpen, onClose }: Co
               ×
             </button>
           </header>
+
+          {/* Rail aberto rotula completo (ux.md §9, Q4): zero real é "0",
+              ausência é "—" com a causa no tooltip */}
+          <div className={styles['rail-status']}>
+            <span
+              className={styles['rail-status-item']}
+              title={roundsFmt.cause ?? undefined}
+            >
+              <span className={styles['rail-status-label']}>rodadas hoje</span>
+              <span className={styles['rail-status-value']}>{roundsFmt.value}</span>
+            </span>
+            <span
+              className={styles['rail-status-item']}
+              title={calls.cause ?? undefined}
+            >
+              <span className={styles['rail-status-label']}>chamadas de LLM</span>
+              <span className={styles['rail-status-value']}>{calls.value}</span>
+            </span>
+            <span
+              className={styles['rail-status-item']}
+              title={nextRoundFmt.cause ?? undefined}
+            >
+              <span className={styles['rail-status-label']}>próxima rodada</span>
+              <span className={styles['rail-status-value']}>{nextRoundFmt.value}</span>
+            </span>
+          </div>
 
           <div className={styles['rail-content']}>
             {/* Sem entrada, dossiê NENHUM — dossiê de item anterior é evidência

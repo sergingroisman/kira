@@ -28,10 +28,18 @@
 
   /* cor — texto */
   --fg-default: #111111;
-  --fg-muted: #8a8072;
+  /* Contraste 5,55–5,81 sobre card/sunken/creme (lote AA-Z, 23/12/2026, ux.md §9) */
+  --fg-muted: #6d6458;
   --fg-subtle: #b3a995;
   --fg-on-dark: #fff9ef;
   --fg-on-dark-muted: #7e7568;
+
+  /*
+   * Laranja de TEXTO — só para texto/ícone sobre fundo claro (contraste
+   * 5,04–4,81, lote AA-Z, 23/12/2026, ux.md §9). Marca e fundos continuam
+   * em --color-orange (#ff7a1a): lá é FORMA, não texto.
+   */
+  --color-orange-text: #b6510a;
 
   /* cor — texto auxiliar e interação (nasceram de HEX solto nos componentes) */
   --fg-on-yellow: #3a2e07;
@@ -53,10 +61,10 @@
   /* cor — carregando */
   --surface-skeleton: #f8f1e3;
 
-  /* cor — estado */
-  --ok: #2e9e63;
+  /* cor — estado (contraste 4,5:1 no pior fundo — lote AA-Z, 23/12/2026, ux.md §9) */
+  --ok: #1f7f4a; /* 4,54–4,78 sobre ok-bg/tint/creme */
   --ok-bg: #eaf7ef;
-  --warn: #a8761b;
+  --warn: #8a5f14; /* 5,12–5,38 sobre warn-bg/tint/creme */
   --warn-bg: #fff6e3;
   --danger: #c2503a;
   --danger-bg: #fbede9;
@@ -73,7 +81,7 @@
   --space-10: 40px;
 
   /* layout — rail (coluna 3) */
-  /* provisório — confirmar valores com o design (Kombai) */
+  /* valores FINAIS confirmados pelo lote AA-Z de 23/12/2026 (ux.md §9) */
   --railbg: var(--surface-sunken);
   --rail-border: var(--border-hairline);
   --rail-number: var(--fg-muted);
